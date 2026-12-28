@@ -380,9 +380,9 @@ function buildMap(k){
  b.make(region);l.make(region,0,0,0,lit);
  surface(k);initField()
 }
-const depots=[[-6.3,8.94,'老罗 · 改枪'],[2.52,4.2,'阿隼 · 外出'],[9.8,9,'老梁 · 城防'],[-10,13.2,'阿棠 · 医务'],[10,13.2,'孟叔 · 回收'],[-2.74,4.1,'小严 · 哨塔']];
+const depots=[[-6.3,8.94,'老罗 · 改枪'],[2.52,4.2,'阿隼 · 外出'],[9.8,9,'老梁 · 首领档案'],[-10,13.2,'阿棠 · 医务'],[10,13.2,'孟叔 · 回收'],[-2.74,4.1,'小严 · 通讯']];
 let built='';
-const campState=()=>[save.fort,save.med,save.scrap,save.sentry,save.mount].join(',');
+const campState=()=>[save.med,save.scrap,save.radio].join(',');
 
 function buildCamp(){
  built=campState();
@@ -436,7 +436,7 @@ function buildCamp(){
    b.box(x+a,1.39,z+2.27,.84,.62,.57,i?red:metal);
    l.box(x+a,1.44,z+2.57,.39,.12,.05,i?litUp:'#88efdc')
   }
-  sign(i?'ARMORY':'WORKSHOP','07     //     SUPPLY',4.71,1.14,x,3.22,z+2.78);
+  sign(i?'INTEL':'WORKSHOP','07     //     SUPPLY',4.71,1.14,x,3.22,z+2.78);
   l.box(x,2.68,z+2.64,4.87,.14,.21,litUp);glow(region,x,2.5,z+2.79,2.7)
  }
  for(let s of [-1,1]){
@@ -468,16 +468,11 @@ function buildCamp(){
    for(let s of [-1,1])b.box(x+s*1.54,1.68,z,.11,3.31,.14,metal)
   }
  }
- for(let i=0;i<save.fort;i++){
-  for(let j=-7;j<=7;j++)b.box(j*2,.22+i*.55,1.25,1.91,.52,.13,i%2?metal:steel);
+ for(let i=0;i<save.radio;i++){
+  const h=4.6+i*.9;
+  b.beam(-2.5,h,0,-2.5,h+1,0,.12,steel).beam(-3.2,h+.68,0,-1.8,h+.68,0,.08,metal);
+  l.box(-2.5,h+1,0,.19,.23,.19,'#63ffb8')
  }
- for(let i=0;i<save.sentry;i++){
-  const x=[-12,12,-5,5][i];
-  b.box(x,5,0,1.1,1.52,1.43,metal).box(x,5.94,0,1.67,.74,1.53,steel)
-   .box(x,6,-1.3,.33,.33,2.6,metal);
-  l.box(x,6.42,0,.36,.26,.36,'#63ffb8')
- }
- for(let i=0;i<save.mount;i++)l.box(-1.3+i*.52,3.54,1.21,.31,.23,.21,litUp);
  b.box(0,.64,3,3.7,1.28,1.53,steel).box(0,1.44,3,1.52,1.13,.64,dark);
  l.box(0,1.56,3.35,1.33,.72,.04,'#4dffd6');solid(0,3,3.72,1.54,1.89);
  for(let s of [-1,1])for(let a=0;a<4;a++){

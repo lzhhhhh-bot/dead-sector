@@ -129,7 +129,7 @@ function buildCorpse(type){
  const parts=[b,shine,arm,leg].map((batch,i)=>instances(batch.make(new T.Group()).geometry,i===1?lit:mat,MAX*2));
  return parts
 }
-const zombieParts=Array.from({length:5},(_,i)=>buildCorpse(i)),shadowCrowd=instances(plane,shade),obj=new T.Object3D(),limb=new T.Object3D(),white=color('#ffffff');
+const zombieParts=Array.from({length:4},(_,i)=>buildCorpse(i)),shadowCrowd=instances(plane,shade),obj=new T.Object3D(),limb=new T.Object3D(),white=color('#ffffff');
 function put(a,m,c){
  if(c)a.setColorAt(a.count,c);
  a.setMatrixAt(a.count++,m)
@@ -153,11 +153,13 @@ function distantBody(type){
 }
 const farParts=[0,1,2,3].map(distantBody),allParts=zombieParts.concat(farParts);
 function bodies(){
+ displayBoss();
  shadowCrowd.count=0;for(const parts of allParts)for(const a of parts)a.count=0;
  for(const e of mobs){
+  if(e.dead||e.type===4)continue;
   const [body,eyes,arms,legs]=((e.x-px)**2+(e.z-pz)**2>24*24&&e.type<4?farParts:zombieParts)[e.type],s=e.s,t=e.t,lean=e.hit*2.8,reach=e.swing,step=sin(t),c=e.hit>.06||e.tell>0&&sin(clock*26)>0?flashTint:e.tint;
   obj.position.set(e.x,e.ground+.058,e.z);obj.rotation.set(-PI/2,0,0);obj.scale.set(1.27*s,1.01*s,1);obj.updateMatrix();put(shadowCrowd,obj.matrix);
-  obj.position.y=e.ground+(e.hop||0)+s*(.035+abs(step)*.044);obj.rotation.set(-lean,e.angle,.06*step,'YXZ');obj.scale.setScalar(s);obj.updateMatrix();
+  obj.position.y=e.ground+(e.hop||0)-max(0,e.rise||0)*s*2.05+s*(.035+abs(step)*.044);obj.rotation.set(-lean,e.angle,.06*step,'YXZ');obj.scale.setScalar(s);obj.updateMatrix();
   put(body,obj.matrix,c);put(eyes,obj.matrix);
   for(const side of [-1,1]){
    limb.position.set(side*.286,1.345,.07);limb.rotation.set((.44+.36*side*step+e.phase*.16)-reach*.8,-.12*side,.13*side);
@@ -249,15 +251,6 @@ function firearm(k){
  }else if(k===1){
   for(let s of [-1,1])b.box(s*.081,.112,-.762,.073,.056,.381,paint)
  }
- if(k===3){
-  for(let s of [-1,1]){
-   tube(.128*s,.018,-.61,-1.24,.064,steel);
-   for(let j=0;j<6;j++)tube(.128*s,.018,-.85-j*.075,-.88-j*.075,.075,black)
-  }
-  for(let j=0;j<12;j++){
-   b.box(-.15-.037*j,.02-.005*j*j,-.474,.033,.053,.191,gold).box(-.15-.037*j,.02-.005*j*j,-.474,.036,.058,.079,black)
-  }
- }
  finishGun(b,base);l.make(base,0,0,0,lit);
  const fire=group(base,0,.022,-1.23),flame=new Sculpt();
  for(let i=0;i<10;i++){
@@ -267,7 +260,7 @@ function firearm(k){
  flame.make(fire,0,0,0,lit);glow(fire,0,0,0,.88,0xff6b0d,.86);
  guns.push(base);flares.push(fire)
 }
-for(let i=0;i<4;i++)firearm(i)
+for(let i=0;i<3;i++)firearm(i)
 view.add(new T.HemisphereLight(0xffefe4,0x8a88a4,1.59));place(view,new T.DirectionalLight(0xffe0b9,2.1),-3,6,1);
 place(view,new T.DirectionalLight(0xff5228,2.4),-1,2,-4);
 const muzzle=place(view,new T.PointLight(0xff700e,0,2),-.07,.13,-1.09);

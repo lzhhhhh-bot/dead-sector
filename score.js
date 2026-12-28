@@ -10,9 +10,7 @@ const score=[
  {title:'高压回声',bpm:184,root:42,bass:[0,7,12,7,0,10,12,15],chords:[0,5,3,-2,0,8,5,7],
  lead:[12,15,19,24,0,19,15,19,22,0,19,17,15,14,12,0,7,12,15,19,24,0,22,19,17,15,14,12,10,0,14,0],
  kick:'1000100010001010',snare:'0000100000001100',hat:'1110111011101111',wave:'square'},
- {title:'最后一道墙',bpm:176,root:38,bass:[0,0,7,0,12,0,7,0],chords:[0,0,-2,-2,3,3,5,7],
- lead:[12,12,0,19,0,19,0,17,15,0,12,15,19,0,10,0,12,12,0,24,0,22,19,0,17,15,14,0,12,0,7,0],
- kick:'1010101110101011',snare:'0000100000001011',hat:'1011101110111111',wave:'square'},
+ null,
  {title:'灯火未灭',bpm:94,root:40,bass:[0,7,12,7,3,7,10,7],chords:[0,3,5,0,0,3,-2,0],
  lead:[12,0,0,0,7,0,0,0,15,0,0,0,14,0,0,0,12,0,0,0,19,0,0,0,17,0,15,0,7,0,0,0],
  kick:'1000000000000000',snare:'0000000010000000',hat:'0000100000001000',wave:'triangle'}
@@ -75,17 +73,14 @@ function reloadSound(k){
  if(k===2)tone(149,925,.87,.156,'sawtooth',.18);
  if(!k){tone(350,80,.18,.31,'square',.37);tone(1170,461,.14,.38,'noise',.93)}
 }
-function impactWall(offset){
- const pan=clamp(offset/14,-1,1);tone(104,25,.45,.53,'triangle',0,pan);tone(570,61,.28,.44,'noise',0,pan);tone(445,307,.26,.089,'square',.04,pan)
-}
 function foley(dt,v){
  stepDelay-=dt;
  if(v>.08&&stepDelay<=0){
   sideFoot=-sideFoot;
   const pan=sideFoot*.18,f=sideFoot*.045+1;
-  stepDelay=(level!==WALL&&aim?.425:running?.25:.348)/min(1,v);
+  stepDelay=(aim?.425:running?.25:.348)/min(1,v);
   tone(126*f,41,.173,.37,'triangle',0,pan);
-  if(level===1||level===WALL){
+  if(level===1){
    tone(4600,380,.21,.28,'noise',0,pan);tone(753*f,638,.198,.093,'sine',.011,pan);tone(494*f,380,.158,.085,'square',.03,pan)
   }else if(level===2){
    for(let j=0;j<4;j++)tone(4100*f,600,.116,.139,'noise',j*.031,pan);
@@ -99,7 +94,7 @@ function foley(dt,v){
  if(level===4){tone(310,277,.65,.032,'sine');tone(900,285,.56,.059,'noise');return}
  if(level===1)tone(2300,252,.83,.09,'noise');
  if(level===2)tone(720,701,.39,.057,'triangle');
- if(level===3)tone(138,21,.68,.19,'triangle')
+
 }
 
 // Pre-render irregular glottal pulses, turbulent breath and moving vocal resonances.

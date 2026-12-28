@@ -4,13 +4,12 @@ const upgrades=[
 ];
 const devices=[
  ['动力喷射','Q','沿移动方向突进 7 米',7],
- ['超强跳跃','Space','跃过废车和集装箱',5],
- ['超载弹匣','F','5 秒内开火不耗弹',32]
+ ['超强跳跃','Space','跃起约 3.8 米，可落在箱顶',5],
+ ['超载弹匣','F','立即中断装填，5 秒内不耗弹',32]
 ];
 const maxStamina=()=>100+save.perks[1]*10;
 const rank=()=>min(23,1+floor(save.total/75));
 const credits=()=>rank()-save.perks.reduce((n,x)=>n+x,0)-save.talents.filter(Boolean).length;
-const grenadeCap=()=>4+save.belt;
 const reloadDelay=()=>stats(wep).load*(1-.06*save.perks[3]);
 const rigCost=()=>save.rig.some(Boolean)?40:0;
 let stamina=100,winded=false,running=false,rest=0,jumpY=0,lift=0,grounded=true,jet=0,jetX=0,jetZ=0,overdrive=0;
@@ -33,21 +32,17 @@ function installRig(i){
  const cost=rigCost();if(save.rig[i]||save.cash<cost)return;
  save.cash-=cost;save.rig[i]=true;forgeSound();campMenu()
 }
-function restock(){
- if(save.stock<2||save.frags>=grenadeCap())return;
- save.stock-=2;save.frags++;forgeSound();fortify()
-}
 function resetRig(){
  stamina=maxStamina();winded=running=false;rest=jumpY=lift=jet=overdrive=volley=0;
  grounded=true;fires=[];gas=[];shock=[];savedOnce=false;warningTime=0;shots.fill(0);precision=primed=comboTime=extraTime=focus=0;timers.fill(0);traces=[];
- for(let i=0;i<3;i++)$('device'+i).hidden=level>=WALL||!save.rig[i]
+ for(let i=0;i<3;i++)$('device'+i).hidden=level>=HUB||!save.rig[i]
 }
 function moveInput(){
  const x=joy.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),z=joy.z+(keys.KeyS?1:0)-(keys.KeyW?1:0);
  return {x,z,v:hypot(x,z)}
 }
 function activate(i){
- if(mode!=='playing'||level>=WALL||!save.rig[i]||timers[i]>0)return;
+ if(mode!=='playing'||level>=HUB||!save.rig[i]||timers[i]>0)return;
  if(i===0){
   const {x,z,v}=moveInput(),dx=v?x/v:0,dz=v?z/v:-1;
   jetX=cos(yaw)*dx+sin(yaw)*dz;jetZ=cos(yaw)*dz-sin(yaw)*dx;
@@ -79,16 +74,16 @@ function moveField(dt,x,z,v){
   const travel=min(jet,dt)*25;
   jet=max(0,jet-dt);
   const count=Math.ceil(travel/.28);
-  for(let j=0;j<count;j++){px+=jetX*travel/count;pz+=jetZ*travel/count;playerSlide()}
+  for(let j=0;j<count;j++){px+=jetX*travel/count;pz+=jetZ*travel/count;playerSlide(oldY)}
  }else{
   px+=(cos(yaw)*x+sin(yaw)*z)*speed;pz+=(cos(yaw)*z-sin(yaw)*x)*speed;
-  playerSlide()
+  playerSlide(oldY)
  }
  const ground=altitude(px,pz);
  if(!grounded||jumpY>0){
   lift-=dt*21;
   let floorY=ground;
-  for(const b of solids)if(abs(b.x-px)<b.w+.435&&abs(b.z-pz)<b.d+.435&&b.h<=oldY+.06)floorY=max(floorY,b.h);
+  for(const b of solids)if(abs(b.x-px)<b.w+.44&&abs(b.z-pz)<b.d+.44&&b.h<=oldY+.06)floorY=max(floorY,b.h);
   let next=oldY+lift*dt;grounded=next<=floorY;
   if(grounded){
    if(!was&&lift< -7&&save.talents[1]){

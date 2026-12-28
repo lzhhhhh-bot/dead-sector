@@ -1,13 +1,13 @@
 'use strict';
 const traits=[
- ['掠食','每 6 杀恢复 5 生命'],['落雷','落地震伤并麻痹近敌'],['绝境','每次外出抵挡一次致命伤'],['回路','每 5 杀全改装冷却减 1 秒'],
- ['尾焰','喷射后 2 秒内首击引爆'],['续航','超载爆头击杀 +0.5 秒，最多 +4 秒'],
+ ['掠食','每 6 杀恢复 5 生命'],['落雷','落地震伤并麻痹近敌'],['绝境','每趟首次致命伤恢复 30% 生命，免伤 2 秒'],['回路','每击杀 5 只，所有主动技能冷却缩短 1 秒'],
+ ['尾焰','喷射后 2 秒内首击引爆'],['续航','每次超载中爆头击杀延时 0.5 秒，上限延长 4 秒'],
  ['追风','近身击杀恢复 16 体力'],['复仇','受伤反震，3 秒内增伤 40%']
 ];
 const kits=[
- [['折射弹','命中跳向附近一敌'],['追猎标记','连中同一敌人伤害递增'],['收割机','爆头击杀返还 3 发'],['猎首','连爆头每枪增伤 25%，至两倍'],['斩杀','贯穿后秒杀半血以下杂兵'],['脉冲弹','每 6 发命中引爆电场']],
- [['震荡筒','推开近身尸群'],['焚爆弹','每次开火首次击杀引爆'],['收束喉','瞄准时弹丸集中'],['碎冰','命中麻痹敌人追加一倍伤害'],['短管','贴身击杀立刻补弹并重置枪机'],['雷霆','每 3 枪首击麻痹周围敌人']],
- [['锁脉','电击短暂麻痹普通敌人'],['裂变','首个目标额外分出两道电弧'],['电容器','每 4 发释放一次电爆'],['导体','麻痹目标多传导 3 次'],['汲能','每传导 3 次回复 2 生命'],['电灼','命中附加 3 秒持续灼伤']]
+ [['折射弹','首个命中向另一敌人弹射 65% 伤害'],['追猎标记','连中同一敌人伤害递增'],['收割机','爆头击杀返还 3 发'],['猎首','连爆头每枪增伤 25%，至两倍'],['斩杀','贯穿后秒杀半血以下杂兵'],['脉冲弹','第 6、12…发命中时麻痹周围敌人']],
+ [['震荡筒','推开近身尸群'],['焚爆弹','每枪首次击杀引发范围爆炸'],['收束喉','瞄准时弹丸集中'],['碎冰','击中麻痹或硬直目标伤害翻倍'],['短管','贴身击杀立刻补弹并重置枪机'],['雷霆','每 3 枪首击麻痹周围敌人']],
+ [['锁脉','电击短暂麻痹普通敌人'],['裂变','首个目标额外分出两道电弧'],['电容器','每第 4 发命中引发电爆'],['导体','链中有麻痹目标时多跳 3 次'],['汲能','同一发每传导 3 次回复 2 生命'],['电灼','命中附加 3 秒持续灼伤']]
 ];
 let explodedPulse=false,primed=0,comboTime=0,comboText='',extraTime=0,focus=0,precision=0;
 const shots=[0,0,0,0],has=(k,i)=>save.kit[k][i]===2;
@@ -51,10 +51,6 @@ function arc(source,target,damage){
  links.push({a:source,b:next,t:.094});hit(target,damage,false,next)
 }
 function weaponProc(e,head,damage,at,first){
- if(wep===3){
-  if(first&&volley%8===0)radialHit(e.x,e.z,2.55,48,true);
-  return
- }
  const [a,b,c,d,f,g]=save.kit[wep].map(v=>v===2);
  if(primed>0){
   primed=0;radialHit(e.x,e.z,4.6,120);combo('尾焰 · 爆燃');
@@ -135,13 +131,13 @@ function hazards(dt){
  }
  fires=fires.filter(a=>a.t>0);
  for(const a of gas){
-  a.t-=dt;if(jumpY<.48&&hypot(a.x-px,a.z-pz)<2.2){wound(4,a.x,a.z);alertAttack('毒池 · 离开绿圈')}
+  a.t-=dt;if(abs(altitude(px,pz)+jumpY-a.y)<.6&&hypot(a.x-px,a.z-pz)<2.2){wound(4,a.x,a.z);alertAttack('毒池 · 离开绿圈')}
  }
  gas=gas.filter(a=>a.t>0);shock=shock.filter(a=>(a.t-=dt)>0)
 }
 function warnings(part){
- const dot=(x,z,w,t)=>{if(cubes.count<1180)part(cubes,x,altitude(x,z)+.095,z,w,.135,w,color(t))};
- const ring=(a,r,t)=>{for(let i=0;i<24;i++){const u=i*TAU/24;dot(a.x+r*cos(u),a.z+r*sin(u),.12+.14*r,t)}};
+ const dot=(x,z,w,t,y)=>{if(cubes.count<1180)part(cubes,x,(y??altitude(x,z))+.095,z,w,.135,w,color(t))};
+ const ring=(a,r,t)=>{for(let i=0;i<24;i++){const u=i*TAU/24;dot(a.x+r*cos(u),a.z+r*sin(u),.12+.14*r,t,a.y)}};
  for(const a of fires){ring(a,3.6,'#ffb035');ring(a,1.8,'#ff8023')}
  for(const a of gas){ring(a,2.2,'#85e429');ring(a,1.07,'#679913')}
  for(const a of shock)ring(a,(1-a.t/.36)*a.radius,a.blue?'#4adcff':'#ff9e29');
@@ -155,7 +151,7 @@ function warnings(part){
 }
 
 function onKill(e,head){
- if(level>=WALL)return;
+ if(level>=HUB||health<=0)return;
  const p=save.talents;
  if(p[0]&&kills%6===0)health=min(maxHP(),health+5);
  if(p[3]&&kills%5===0)timers=timers.map(t=>max(0,t-1));
@@ -177,6 +173,7 @@ function shotBonus(e,head,j){
   if(j&&has(0,4)&&e.type!==4&&e.hp<=e.max*.5)return Infinity
  }
  if(wep===1&&has(1,3)&&e.stun>0){scale*=2;combo('碎冰 · 双倍伤害')}
+ if(e.type===4&&scale>1)return 1+(scale-1)*(e.open>0?.5:.23);
  return scale
 }
 function electrify(m){
