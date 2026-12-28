@@ -83,7 +83,7 @@ function foley(dt,v){
  if(v>.08&&stepDelay<=0){
   sideFoot=-sideFoot;
   const pan=sideFoot*.18,f=sideFoot*.045+1;
-  stepDelay=(level!==WALL&&aim?.425:keys.ShiftLeft||keys.ShiftRight||touch?.25:.348)/min(1,v);
+  stepDelay=(level!==WALL&&aim?.425:running?.25:.348)/min(1,v);
   tone(126*f,41,.173,.37,'triangle',0,pan);
   if(level===1||level===WALL){
    tone(4600,380,.21,.28,'noise',0,pan);tone(753*f,638,.198,.093,'sine',.011,pan);tone(494*f,380,.158,.085,'square',.03,pan)

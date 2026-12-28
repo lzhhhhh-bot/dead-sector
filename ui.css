@@ -46,3 +46,50 @@ button.go:hover:not(:disabled){color:#171519;background:#ffd267}nav .go:after{co
 @media(min-width:700px) and (min-height:500px){#return{right:auto;left:1.55vw;top:calc(13px + 5.75em)}}
 @media(max-width:710px){#return{top:9px;right:59px}#alarm{bottom:75px}}
 @media(max-height:460px) and (min-width:710px){.panel.small .stack{grid-template-columns:1fr 1fr}.panel.small{width:min(680px,90vw)}.panel.small button{font-size:12px}.panel.small .stack button{white-space:normal}.panel:not(.small) .strip{min-height:55px}}
+#content[data-screen=command] .panel,#content[data-screen=shop] .panel{display:block;width:min(980px,90vw);font-size:clamp(13px,1.11vw,17px);padding:1em 1.5em}
+.inner main{align-items:flex-start;min-height:0}
+.campgrid{display:grid;grid-template-columns:1.45fr 1fr;gap:1em 1.5em}
+.avatar{grid-row:span 2}
+.campgrid h3,.mods+h3{color:#ffcd84}
+.traits,.kits,.rig{display:grid;grid-template-columns:1fr 1fr;gap:.4em;margin:.5em 0}
+.kits{grid-template-columns:repeat(3,1fr)}
+.rig{grid-template-columns:1fr}
+.campgrid .stack{gap:.44em}
+.campgrid button,.kits button,.mods button{display:flex;justify-content:space-between;padding:.55em .72em;white-space:normal;text-align:left;line-height:1.3}
+.campgrid .stack button{justify-content:center}
+.campgrid small,.kits small,.mods small{display:block;margin-top:.23em;font-size:.86em;font-weight:500}
+.campgrid>div>small,.mods{height:auto;margin-bottom:.8em}
+.campgrid button:disabled,.kits button:disabled,.mods button:disabled{opacity:.72}
+.campgrid .installed,.kits .installed{border-color:#55cdb6;background:#133033;opacity:1!important}
+.installed b{color:#67ebca}
+#devices{position:absolute;bottom:calc(3vh + 3.1em);left:50%;transform:translateX(-50%);display:flex;gap:4px}
+#devices button{font-size:.84em;color:#adffe9;background:#0c1b23e8;border-color:#73d7c2aa;padding:.6em .75em}
+#devices .cool{color:#abb6be;border-color:#808997}#devices .on{color:#ffcb5b;border-color:var(--gold)}
+@media(max-width:800px),(max-height:520px){
+ #content[data-screen] .panel:not(.small){padding:.7em;font-size:12px}
+ .kits{grid-template-columns:1fr 1fr}
+ .campgrid{gap:.65em}
+ #devices button{font-size:11px;padding:.52em}
+}
+@media(max-width:710px){
+ .campgrid,.kits{grid-template-columns:1fr}
+ #return{top:115px;right:auto;left:13px}
+ #devices{bottom:122px}
+ #alarm{bottom:84px}
+}
+@media(max-height:500px) and (min-width:620px){
+ #alarm{bottom:9px}
+ #devices{bottom:49px}
+ #return{right:auto;left:12px;top:65px}
+}
+.recipes,.slots,.slots>div{display:flex;gap:.4em}
+.slots>div,.recipes>div{flex:1;min-width:0}
+.slots button{font-size:.87em;justify-content:center;padding:.58em .3em}
+.slots button:first-child{flex:1}
+.slots button+button{color:var(--gold)}
+.recipes>div{padding:.53em .8em;border-left:3px solid #735739;background:#100e12;font-size:.9em}
+.recipes small{display:block;margin-top:.3em}
+.recipes .lit{border-color:#67ebca;background:#133033}
+.lit strong{color:#67ebca}
+@media(max-width:720px){.recipes{flex-direction:column}}
+@media(max-height:640px),(max-width:720px){.inner .panel>.row:first-child{position:sticky;top:0;z-index:1;background:#191f29;padding:.3em}}

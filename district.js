@@ -45,9 +45,10 @@ function freeSpot(x,z,r=.48){
  for(let b of solids)if(abs(b.x-x)<b.w+r&&abs(b.z-z)<b.d+r)return false;
  return true
 }
-function slide(o,r){
+function slide(o,r,feet=-Infinity){
  o.x=clamp(o.x,limits.west,limits.east);o.z=clamp(o.z,limits.north,limits.south);
  for(const b of solids){
+  if(b.h<=feet+.015)continue;
   const dx=o.x-b.x,dz=o.z-b.z,wx=b.w+r-abs(dx),wz=b.d+r-abs(dz);
   if(wx<=0||wz<=0)continue;
   if(wx<wz)o.x+=dx<0?-wx:wx;else o.z+=dz<0?-wz:wz
@@ -379,7 +380,7 @@ function buildMap(k){
  b.make(region);l.make(region,0,0,0,lit);
  surface(k);initField()
 }
-const depots=[[-6.3,8.94,'罗工 · 改枪'],[2.52,4.2,'阿隼 · 外出'],[9.8,9,'老梁 · 城防'],[-10,13.2,'阿棠 · 医务'],[10,13.2,'孟叔 · 回收'],[-2.74,4.1,'小严 · 哨塔']];
+const depots=[[-6.3,8.94,'老罗 · 改枪'],[2.52,4.2,'阿隼 · 外出'],[9.8,9,'老梁 · 城防'],[-10,13.2,'阿棠 · 医务'],[10,13.2,'孟叔 · 回收'],[-2.74,4.1,'小严 · 哨塔']];
 let built='';
 const campState=()=>[save.fort,save.med,save.scrap,save.sentry,save.mount].join(',');
 
@@ -450,22 +451,8 @@ function buildCamp(){
    if(j%2===0){l.box(j*1.7,y(j)-.11,9+s*4,.19,.25,.19,litUp);glow(region,j*1.7,y(j)-.1,9+s*4,1.4)}
   }
  }
- // Relief crew at the counter and by the radio.
- for(let [j,[x,z]] of depots.entries()){
-  const uniform=['#986046','#345465','#636b34','#d9d4c4','#905033','#394056'][j];
-
-  b.form(uniform,[[.74,.24,.18,x,z],[1.26,.32,.2,x,z],[1.49,.22,.17,x,z]],9)
-   .orb(x,1.61,z,.167,.204,.178,'#ac7856').orb(x,1.743,z,.219,.133,.224,j===3?'#f1e5da':j===0?'#c87a20':metal)
-   .box(x,1.62,z+.158,.3,.087,.076,dark).box(x,1.17,z+.212,.4,.062,.052,tan)
-   .box(x,1.30,z+.23,.22,.19,.059,uniform).box(x,1.35,z+.266,.17,.025,.015,j===3?red:tan);
-  if(j===3)l.box(x,1.78,z+.225,.067,.135,.023,red).box(x,1.78,z+.23,.129,.042,.02,red);
-  for(let s of [-1,1]){
-   b.path(metal,[[x+s*.124,.02,z,.105],[x+s*.095,.84,z,.121]],7)
-    .path(steel,[[x+s*.27,1.34,z,.108],[x+s*.34,1.01,z,.097],[x+s*.114,1.09,z+.31,.084]],7)
-  }
-  solid(x,z,.6,.56,1.83)
- }
-
+ crew.length=0;
+ for(const [i,[x,z]] of depots.entries())survivor(i,x,z);
  for(let j=0;j<2;j++){
   const x=j?10:-10,z=11.54,n=j?save.scrap:save.med;
   b.box(x,.39,z,3.19,.82,1.2,metal).box(x,.87,z,3.43,.19,1.23,tan);

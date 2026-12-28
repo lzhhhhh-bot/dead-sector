@@ -1,0 +1,127 @@
+'use strict';
+const upgrades=[
+ ['强健','生命上限 +10'],['耐力','体力上限 +10'],['防护','外出减伤 +4%'],['快手','换弹耗时 −6%']
+];
+const devices=[
+ ['动力喷射','Q','沿移动方向突进 7 米',7],
+ ['超强跳跃','Space','跃过废车和集装箱',5],
+ ['超载弹匣','F','5 秒内开火不耗弹',32]
+];
+const maxStamina=()=>100+save.perks[1]*10;
+const rank=()=>min(23,1+floor(save.total/75));
+const credits=()=>rank()-save.perks.reduce((n,x)=>n+x,0)-save.talents.filter(Boolean).length;
+const grenadeCap=()=>4+save.belt;
+const reloadDelay=()=>stats(wep).load*(1-.06*save.perks[3]);
+const rigCost=()=>save.rig.some(Boolean)?40:0;
+let stamina=100,winded=false,running=false,rest=0,jumpY=0,lift=0,grounded=true,jet=0,jetX=0,jetZ=0,overdrive=0;
+let timers=[0,0,0],traces=[],volley=0;
+function gearPanel(){
+ const rows=upgrades.map(([name,effect],i)=>{
+  const n=save.perks[i];return btn('<span>'+name+'　'+n+'/5<small>'+effect+'</small></span><b>'+(n===5?'满':'＋')+'</b>','train('+i+')','',n>=5||!credits())
+ }).join('');
+ const rig=devices.map(([name,key,desc,sec],i)=>{
+  const active=save.rig[i];
+  return btn('<span>'+name+'　<strong>'+key+'</strong><small>'+desc+' · '+sec+' 秒冷却</small></span><b>'+(active?'已安装':rigCost()?'40 零件':'免费安装')+'</b>','installRig('+i+')',active?'installed':'',active||save.cash<rigCost())
+ }).join('');
+ return '<div class="avatar"><div class="row"><h3>人物训练</h3>'+btn('重置加点','respec()','',rank()===credits())+'<strong>可用 '+credits()+' 点</strong></div><div class="traits">'+rows+'</div><small>'+(rank()===23?'已达训练上限':'再清剿 '+(75-save.total%75)+' 只获得 1 点')+'</small><h3>作战专长　'+save.talents.filter(Boolean).length+'/3</h3>'+talentButtons()+'</div><div class="loadout"><h3>外出改装</h3><div class="rig">'+rig+'</div>'+buildSlots()+'</div>'
+}
+function train(i){
+ if(!credits()||save.perks[i]>=5)return;
+ save.perks[i]++;tone(480,970,.26,.16,'triangle');campMenu()
+}
+function installRig(i){
+ const cost=rigCost();if(save.rig[i]||save.cash<cost)return;
+ save.cash-=cost;save.rig[i]=true;forgeSound();campMenu()
+}
+function restock(){
+ if(save.stock<2||save.frags>=grenadeCap())return;
+ save.stock-=2;save.frags++;forgeSound();fortify()
+}
+function resetRig(){
+ stamina=maxStamina();winded=running=false;rest=jumpY=lift=jet=overdrive=volley=0;
+ grounded=true;fires=[];gas=[];shock=[];savedOnce=false;warningTime=0;shots.fill(0);precision=primed=comboTime=extraTime=focus=0;timers.fill(0);traces=[];
+ for(let i=0;i<3;i++)$('device'+i).hidden=level>=WALL||!save.rig[i]
+}
+function moveInput(){
+ const x=joy.x+(keys.KeyD?1:0)-(keys.KeyA?1:0),z=joy.z+(keys.KeyS?1:0)-(keys.KeyW?1:0);
+ return {x,z,v:hypot(x,z)}
+}
+function activate(i){
+ if(mode!=='playing'||level>=WALL||!save.rig[i]||timers[i]>0)return;
+ if(i===0){
+  const {x,z,v}=moveInput(),dx=v?x/v:0,dz=v?z/v:-1;
+  jetX=cos(yaw)*dx+sin(yaw)*dz;jetZ=cos(yaw)*dz-sin(yaw)*dx;
+  jet=.28;if(save.talents[4]){primed=2;combo('喷射点火 · 下一击燃爆')}lockout=max(lockout,.25);tone(3400,130,.47,.57,'noise');tone(65,330,.25,.37,'triangle')
+ }else if(i===1){
+  if(!grounded)return;
+  lift=12.8;grounded=false;tone(105,480,.28,.35,'triangle');tone(2500,340,.21,.28,'noise')
+ }else{
+  loading=0;overdrive=5;extraTime=0;tone(290,920,.32,.25,'square');tone(620,1550,.19,.12,'square',.11)
+ }
+ timers[i]=devices[i][3]
+}
+function moveField(dt,x,z,v){
+ for(let i=0;i<3;i++)timers[i]=max(0,timers[i]-dt);
+ overdrive=max(0,overdrive-dt);
+ const want=v>.08&&!aim&&(keys.ShiftLeft||keys.ShiftRight||hypot(joy.x,joy.z)>.84);
+ running=!!want&&!winded&&grounded&&jet<=0;
+ if(running){
+  rest=1;stamina=max(0,stamina-dt*33);
+  if(!stamina){winded=true;tone(480,90,.52,.21,'noise')}
+ }else{
+  rest=max(0,rest-dt);
+  if(rest===0&&grounded)stamina=min(maxStamina(),stamina+dt*(v>.08?17:29));
+  if(stamina>=.38*maxStamina()&&(!want||stamina>=.82*maxStamina()))winded=false
+ }
+ const speed=(aim?2.86:running?7:winded?3.12:3.88)*dt/max(1,v);
+ const was=grounded,oldY=altitude(px,pz)+jumpY;
+ if(jet>0){
+  const travel=min(jet,dt)*25;
+  jet=max(0,jet-dt);
+  const count=Math.ceil(travel/.28);
+  for(let j=0;j<count;j++){px+=jetX*travel/count;pz+=jetZ*travel/count;playerSlide()}
+ }else{
+  px+=(cos(yaw)*x+sin(yaw)*z)*speed;pz+=(cos(yaw)*z-sin(yaw)*x)*speed;
+  playerSlide()
+ }
+ const ground=altitude(px,pz);
+ if(!grounded||jumpY>0){
+  lift-=dt*21;
+  let floorY=ground;
+  for(const b of solids)if(abs(b.x-px)<b.w+.435&&abs(b.z-pz)<b.d+.435&&b.h<=oldY+.06)floorY=max(floorY,b.h);
+  let next=oldY+lift*dt;grounded=next<=floorY;
+  if(grounded){
+   if(!was&&lift< -7&&save.talents[1]){
+    radialHit(px,pz,5.5,80,true);
+    for(const m of mobs)if(!m.dead&&m.type!==4&&hypot(m.x-px,m.z-pz)<5.5&&barrier(px,floorY+.2,pz,m.x-px,0,m.z-pz,1)>=1)m.stun=1.35;
+    if(wep===2&&linked(4)){ricochet(V(px,floorY+1,pz),null,6,stats(2).damage);combo('雷暴 · 六重放电')}
+    else combo('落雷 · 群体麻痹')
+   }
+   if(!was&&lift< -3){tone(93,32,.18,.46,'triangle');tone(1350,230,.18,.3,'noise');shake=.029}
+   lift=0;next=floorY
+  }
+  jumpY=next-ground
+ }
+ runCycle+=min(v,1)*speed*2.12;
+ for(let i=0;i<3;i++)if(save.rig[i]){
+  const active=i===2&&overdrive>0;
+  const tag=(touch?'':devices[i][1]+' · ')+['喷射','跳跃','超载'][i];
+  const text=tag+(active?' '+Math.ceil(overdrive)+'s':timers[i]?' '+Math.ceil(timers[i]):'');
+  const el=$('device'+i);if(el.textContent!==text)el.textContent=text;
+  el.className=active?'on':timers[i]?'cool':''
+ }
+}
+function tracer(origin,dir,distance){
+ traces.push({a:origin,b:cam.position.clone().addScaledVector(dir,distance),t:0,k:wep})
+}
+const streak=instances(new T.BoxGeometry(1,1,1),new T.MeshBasicMaterial({transparent:true,opacity:.9,depthWrite:false,blending:T.AdditiveBlending}),80);
+function renderTraces(dt){
+ streak.count=0;
+ for(let a of traces){
+  const f=min(1,.29+a.t*8.2),p=a.a.clone().lerp(a.b,max(0,f-.45+a.t*.85)),b=a.a.clone().lerp(a.b,f);
+  const v=b.clone().sub(p),size=(a.k===1?.009:.016)*min(1,1.26-a.t*6);
+  obj.position.lerpVectors(p,b,.5);obj.scale.set(size,size,v.length());obj.quaternion.setFromUnitVectors(V(0,0,1),v.normalize());obj.updateMatrix();
+  put(streak,obj.matrix,color(a.k===2?'#66eeff':a.k===1?'#ffa852':'#ffe080'));a.t+=dt
+ }
+ traces=traces.filter(a=>a.t<.118);updateBatch(streak)
+}

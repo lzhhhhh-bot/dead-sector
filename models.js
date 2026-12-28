@@ -155,9 +155,9 @@ const farParts=[0,1,2,3].map(distantBody),allParts=zombieParts.concat(farParts);
 function bodies(){
  shadowCrowd.count=0;for(const parts of allParts)for(const a of parts)a.count=0;
  for(const e of mobs){
-  const [body,eyes,arms,legs]=((e.x-px)**2+(e.z-pz)**2>24*24&&e.type<4?farParts:zombieParts)[e.type],s=e.s,t=e.t,lean=e.hit*2.8,reach=e.swing,step=sin(t),c=e.hit>.06?flashTint:e.tint;
+  const [body,eyes,arms,legs]=((e.x-px)**2+(e.z-pz)**2>24*24&&e.type<4?farParts:zombieParts)[e.type],s=e.s,t=e.t,lean=e.hit*2.8,reach=e.swing,step=sin(t),c=e.hit>.06||e.tell>0&&sin(clock*26)>0?flashTint:e.tint;
   obj.position.set(e.x,e.ground+.058,e.z);obj.rotation.set(-PI/2,0,0);obj.scale.set(1.27*s,1.01*s,1);obj.updateMatrix();put(shadowCrowd,obj.matrix);
-  obj.position.y=e.ground+s*(.035+abs(step)*.044);obj.rotation.set(-lean,e.angle,.06*step,'YXZ');obj.scale.setScalar(s);obj.updateMatrix();
+  obj.position.y=e.ground+(e.hop||0)+s*(.035+abs(step)*.044);obj.rotation.set(-lean,e.angle,.06*step,'YXZ');obj.scale.setScalar(s);obj.updateMatrix();
   put(body,obj.matrix,c);put(eyes,obj.matrix);
   for(const side of [-1,1]){
    limb.position.set(side*.286,1.345,.07);limb.rotation.set((.44+.36*side*step+e.phase*.16)-reach*.8,-.12*side,.13*side);
