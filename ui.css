@@ -42,3 +42,7 @@ button.go:hover:not(:disabled){color:#171519;background:#ffd267}nav .go:after{co
  .panel>.row~p:last-child{grid-column:1/-1}
  .panel h3{font-size:1.1em}
 }
+#return{position:fixed;top:calc(2vh + 3.2em);right:1.5vw;background:#13151de3;color:var(--gold);padding:.47em .67em;font-size:.89em}
+@media(min-width:700px) and (min-height:500px){#return{right:auto;left:1.55vw;top:calc(13px + 5.75em)}}
+@media(max-width:710px){#return{top:9px;right:59px}#alarm{bottom:75px}}
+@media(max-height:460px) and (min-width:710px){.panel.small .stack{grid-template-columns:1fr 1fr}.panel.small{width:min(680px,90vw)}.panel.small button{font-size:12px}.panel.small .stack button{white-space:normal}.panel:not(.small) .strip{min-height:55px}}

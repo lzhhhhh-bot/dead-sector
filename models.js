@@ -89,7 +89,7 @@ class Sculpt extends Batch{
 }
 
 // Local +Z faces the target. Each rigid part shares one draw across the crowd.
-const MAX=128, scene=new T.Scene(),view=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.035,155),eye=new T.PerspectiveCamera(63,1,.01,6);
+const MAX=320, scene=new T.Scene(),view=new T.Scene(),cam=new T.PerspectiveCamera(70,1,.035,155),eye=new T.PerspectiveCamera(63,1,.01,6);
 function instances(geo,m,n=MAX){
  const a=new T.InstancedMesh(geo,m,n);a.count=0;a.frustumCulled=false;a.instanceMatrix.setUsage(T.DynamicDrawUsage);scene.add(a);return a
 }
@@ -137,12 +137,27 @@ function put(a,m,c){
 function updateBatch(a){
  if(a.count){a.instanceMatrix.needsUpdate=true;if(a.instanceColor)a.instanceColor.needsUpdate=true}
 }
+// Reduced polygon sections for distant crowds, preserving the animated stride.
+function distantBody(type){
+ const b=new Sculpt(),arm=new Sculpt(),leg=new Sculpt(),eyes=new Batch();
+ const cloth=['#53626a','#a53129','#414044','#798338','#391d2d'][type],skin='#a7aa90';
+ b.form(cloth,[[.71,.21,.15],[1.32,.32,.18,0,.069],[1.42,.19,.11,0,.09]],6)
+  .form(skin,[[1.36,.096,.1,0,.2],[1.56,.18,.16,0,.2],[1.75,.132,.12,0,.2]],6)
+  .box(0,1.57,.343,.25,.08,.04,'#14141a').box(0,1.436,.34,.123,.094,.04,'#822122')
+  .box(0,1.19,.24,.17,.26,.025,'#822122',.25)
+ if(type===2)b.box(0,1.71,.2,.36,.14,.36,'#464450');
+ for(let s of [-1,1])eyes.box(.071*s,1.58,.371,.069,.03,.02,'#ff7718');
+ arm.path(cloth,[[0,.015,0,.12],[0,-.14,.28,.09]],5).path(skin,[[0,-.14,.28,.09],[0,-.08,.63,.05]],5);
+ leg.form('#272635',[[-.83,.09,.11],[-.4,.087,.093,0,.06],[0,.13,.12]],5);
+ return [b,eyes,arm,leg].map((a,i)=>instances(a.make(new T.Group()).geometry,i===1?lit:mat,MAX*2))
+}
+const farParts=[0,1,2,3].map(distantBody),allParts=zombieParts.concat(farParts);
 function bodies(){
- shadowCrowd.count=0;for(const parts of zombieParts)for(const a of parts)a.count=0;
+ shadowCrowd.count=0;for(const parts of allParts)for(const a of parts)a.count=0;
  for(const e of mobs){
-  const [body,eyes,arms,legs]=zombieParts[e.type],s=e.s,t=e.t,lean=e.hit*2.8,reach=e.swing,step=sin(t),c=e.hit>.06?flashTint:e.tint;
-  obj.position.set(e.x,.024,e.z);obj.rotation.set(-PI/2,0,0);obj.scale.set(1.27*s,1.01*s,1);obj.updateMatrix();put(shadowCrowd,obj.matrix);
-  obj.position.y=s*(.035+abs(step)*.044);obj.rotation.set(-lean,e.angle,.06*step,'YXZ');obj.scale.setScalar(s);obj.updateMatrix();
+  const [body,eyes,arms,legs]=((e.x-px)**2+(e.z-pz)**2>24*24&&e.type<4?farParts:zombieParts)[e.type],s=e.s,t=e.t,lean=e.hit*2.8,reach=e.swing,step=sin(t),c=e.hit>.06?flashTint:e.tint;
+  obj.position.set(e.x,e.ground+.058,e.z);obj.rotation.set(-PI/2,0,0);obj.scale.set(1.27*s,1.01*s,1);obj.updateMatrix();put(shadowCrowd,obj.matrix);
+  obj.position.y=e.ground+s*(.035+abs(step)*.044);obj.rotation.set(-lean,e.angle,.06*step,'YXZ');obj.scale.setScalar(s);obj.updateMatrix();
   put(body,obj.matrix,c);put(eyes,obj.matrix);
   for(const side of [-1,1]){
    limb.position.set(side*.286,1.345,.07);limb.rotation.set((.44+.36*side*step+e.phase*.16)-reach*.8,-.12*side,.13*side);
@@ -151,7 +166,7 @@ function bodies(){
    put(legs,limb.matrix.premultiply(obj.matrix),c)
   }
  }
- for(const parts of zombieParts)for(const a of parts)updateBatch(a);updateBatch(shadowCrowd)
+ for(const parts of allParts)for(const a of parts)updateBatch(a);updateBatch(shadowCrowd)
 }
 const clothes=['#ffffff','#edac9e','#8f9da9','#b6cecc','#887d87','#a88e67'].map(color);
 const flashTint=new T.Color(4.5,1.5,.9),gun=group(view),gloves='#231f27',steel='#636674',black='#181921',edge='#9794a0',gold='#ffad32',maroon='#73231d';
@@ -174,7 +189,7 @@ function finishGun(b,base){
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
 }
 function firearm(k){
- const base=group(gun),b=new Sculpt(),l=new Batch(),paint=['#b53c1e','#97562e','#276070'][k],w=k===1?.139:.116;
+ const base=group(gun),b=new Sculpt(),l=new Batch(),paint=['#b53c1e','#97562e','#276070','#616537'][k],w=k===1?.139:.116;
  const tube=(x,y,start,end,r,c)=>b.path(c,[[x,y,start,r],[x,y,end,r]],10)
  // forearm and articulated support hand
  b.path('#272933',[[-.42,-.33,-.31,.095],[-.315,-.242,-.55,.082],[-.159,-.11,-.72,.064]],10)
@@ -234,6 +249,15 @@ function firearm(k){
  }else if(k===1){
   for(let s of [-1,1])b.box(s*.081,.112,-.762,.073,.056,.381,paint)
  }
+ if(k===3){
+  for(let s of [-1,1]){
+   tube(.128*s,.018,-.61,-1.24,.064,steel);
+   for(let j=0;j<6;j++)tube(.128*s,.018,-.85-j*.075,-.88-j*.075,.075,black)
+  }
+  for(let j=0;j<12;j++){
+   b.box(-.15-.037*j,.02-.005*j*j,-.474,.033,.053,.191,gold).box(-.15-.037*j,.02-.005*j*j,-.474,.036,.058,.079,black)
+  }
+ }
  finishGun(b,base);l.make(base,0,0,0,lit);
  const fire=group(base,0,.022,-1.23),flame=new Sculpt();
  for(let i=0;i<10;i++){
@@ -243,7 +267,7 @@ function firearm(k){
  flame.make(fire,0,0,0,lit);glow(fire,0,0,0,.88,0xff6b0d,.86);
  guns.push(base);flares.push(fire)
 }
-for(let i=0;i<3;i++)firearm(i)
+for(let i=0;i<4;i++)firearm(i)
 view.add(new T.HemisphereLight(0xffefe4,0x8a88a4,1.59));place(view,new T.DirectionalLight(0xffe0b9,2.1),-3,6,1);
 place(view,new T.DirectionalLight(0xff5228,2.4),-1,2,-4);
 const muzzle=place(view,new T.PointLight(0xff700e,0,2),-.07,.13,-1.09);
