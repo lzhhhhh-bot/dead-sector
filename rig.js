@@ -5,7 +5,7 @@ const upgrades=[
 ];
 const devices=[
  ['动力喷射','Q','沿移动方向突进 7 米',7],
- ['超强跳跃','Space','跃起约 3.8 米，可落在箱顶',5],
+ ['超强跳跃','X','跃起约 3.8 米，可落在箱顶',5],
  ['超载弹匣','F','立即中断装填，5 秒内不耗弹',32]
 ];
 const maxStamina=()=>100+save.perks[1]*10;
@@ -14,6 +14,42 @@ const credits=()=>rank()-save.perks.reduce((n,x)=>n+x,0)-save.talents.filter(Boo
 const reloadDelay=()=>stats(wep).load*(1-.06*save.perks[3]);
 const rigCost=()=>save.rig.some(Boolean)?40:0;
 let stamina=100,winded=false,running=false,rest=0,jumpY=0,lift=0,grounded=true,jet=0,jetX=0,jetZ=0,overdrive=0;
+let dodgeTime=0,dodgeCD=0,sideX=0,sideZ=0,bankAngle=0;
+const dodgeDuration=.2;
+function basicMove(evade){
+ if(mode!=='playing'||!grounded||jet>0||dodgeTime>0||evade&&dodgeCD>0)return;
+ const cost=evade?20:12;
+ if(level!==HUB){
+  if(stamina<cost){combo('体力不足 · 需要 '+cost);return}
+  stamina-=cost;rest=.85;if(!stamina)winded=true
+ }
+ if(evade){
+  const {x,z,v}=moveInput(),dx=v>.08?x/v:0,dz=v>.08?z/v:1;
+  sideX=cos(yaw)*dx+sin(yaw)*dz;sideZ=cos(yaw)*dz-sin(yaw)*dx;
+  bankAngle=-dx*.041;dodgeTime=dodgeDuration;dodgeCD=1.25;
+  lockout=max(lockout,.17);
+  tone(2200,170,.23,.39,'noise',0,dx*.6);tone(109,42,.17,.24,'triangle')
+ }else{
+  lift=6.9;grounded=false;
+  tone(420,1320,.14,.22,'noise');tone(94,152,.12,.18,'triangle')
+ }
+}
+function dodgeStep(dt,feet){
+ const t=min(dt,dodgeTime),fraction=(dodgeTime/dodgeDuration)**2;
+ dodgeTime=max(0,dodgeTime-t);
+ const distance=3.25*(fraction-(dodgeTime/dodgeDuration)**2);
+ const n=Math.ceil(distance/.2);
+ for(let j=0;j<n;j++){px+=sideX*distance/n;pz+=sideZ*distance/n;playerSlide(feet)}
+}
+function moveFeedback(dt){
+ dodgeCD=max(0,dodgeCD-dt);
+ const waiting=dodgeCD>0,low=level!==HUB;
+ const tag=waiting?dodgeCD.toFixed(1):'闪避';
+ if($('evade').textContent!==tag)$('evade').textContent=tag;
+ $('evade').classList.toggle('cool',waiting||!grounded||low&&stamina<20);
+ $('hop').classList.toggle('cool',!grounded||low&&stamina<12)
+}
+const leanStep=()=>sin(PI*dodgeTime/dodgeDuration);
 let timers=[0,0,0],traces=[],volley=0;
 function academy(){
  const rows=upgrades.map(([name,effect],i)=>{
@@ -37,7 +73,7 @@ function installRig(i){
  save.cash-=cost;save.rig[i]=true;forgeSound();campMenu()
 }
 function resetRig(){
- stamina=maxStamina();winded=running=false;rest=jumpY=lift=jet=overdrive=volley=0;
+ dodgeCD=dodgeTime=bankAngle=0;stamina=maxStamina();winded=running=false;rest=jumpY=lift=jet=overdrive=volley=0;
  grounded=true;fires=[];gas=[];shock=[];savedOnce=false;warningTime=0;shots.fill(0);precision=primed=comboTime=extraTime=focus=0;timers.fill(0);traces=[];
  for(let i=0;i<3;i++)$('device'+i).hidden=level>=HUB||!save.rig[i]
 }
@@ -47,6 +83,7 @@ function moveInput(){
 }
 function activate(i){
  if(mode!=='playing'||level>=HUB||!save.rig[i]||timers[i]>0)return;
+ if(i<2&&dodgeTime>0)return;
  if(i===0){
   const {x,z,v}=moveInput(),dx=v?x/v:0,dz=v?z/v:-1;
   jetX=cos(yaw)*dx+sin(yaw)*dz;jetZ=cos(yaw)*dz-sin(yaw)*dx;
@@ -63,7 +100,7 @@ function moveField(dt,x,z,v){
  for(let i=0;i<3;i++)timers[i]=max(0,timers[i]-dt);
  overdrive=max(0,overdrive-dt);
  const want=v>.08&&!aim&&(keys.ShiftLeft||keys.ShiftRight||hypot(joy.x,joy.z)>.84);
- running=!!want&&!winded&&grounded&&jet<=0;
+ running=!!want&&!winded&&grounded&&jet<=0&&dodgeTime<=0;
  if(running){
   rest=1;const spent=boost>0&&run.cards.boost?0:min(stamina,dt*33);stamina-=spent;
   if(run.cards.ghost&&(run.drain+=spent)>=30){run.drain-=30;shield(6)}
@@ -75,7 +112,8 @@ function moveField(dt,x,z,v){
  }
  const speed=(aim?2.86:running?7:winded?3.12:3.88)*dt/max(1,v);
  const was=grounded,oldY=altitude(px,pz)+jumpY;
- if(jet>0){
+ if(dodgeTime>0)dodgeStep(dt,oldY);
+ else if(jet>0){
   const travel=min(jet,dt)*25;
   jet=max(0,jet-dt);
   const count=Math.ceil(travel/.28);
@@ -86,12 +124,13 @@ function moveField(dt,x,z,v){
  }
  const ground=altitude(px,pz);
  if(!grounded||jumpY>0){
+  let next=oldY+lift*dt-10.5*dt*dt;
   lift-=dt*21;
   let floorY=ground;
   for(const b of solids)if(abs(b.x-px)<b.w+.44&&abs(b.z-pz)<b.d+.44&&b.h<=oldY+.06)floorY=max(floorY,b.h);
-  let next=oldY+lift*dt;grounded=next<=floorY;
+  grounded=next<=floorY;
   if(grounded){
-   if(!was&&lift< -7&&save.talents[1]){
+   if(!was&&run.jump&&lift< -7&&save.talents[1]){
     radialHit(px,pz,5.5,80,true);
     for(const m of mobs)if(!m.dead&&m.type!==4&&hypot(m.x-px,m.z-pz)<5.5&&barrier(px,floorY+.2,pz,m.x-px,0,m.z-pz,1)>=1)m.stun=1.35;
     if(wep===2&&linked(4)){ricochet(V(px,floorY+1,pz),null,6,stats(2).damage);combo('雷暴 · 六重放电')}
@@ -105,7 +144,7 @@ function moveField(dt,x,z,v){
  runCycle+=min(v,1)*speed*2.12;
  for(let i=0;i<3;i++)if(save.rig[i]){
   const active=i===2&&overdrive>0;
-  const tag=(touch?'':devices[i][1]+' · ')+['喷射','跳跃','超载'][i];
+  const tag=(touch?'':devices[i][1]+' · ')+['喷射','强跳','超载'][i];
   const text=tag+(active?' '+Math.ceil(overdrive)+'s':timers[i]?' '+Math.ceil(timers[i]):'');
   const el=$('device'+i);if(el.textContent!==text)el.textContent=text;
   el.className=active?'on':timers[i]?'cool':''

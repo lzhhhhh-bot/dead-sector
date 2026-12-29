@@ -5,9 +5,9 @@ const arsenal=[
  ['巡夜 · 杠杆步枪',155,152,.53,9,1.65,'长钉','初始贯穿 3 个目标，越远伤害越高，25 米达到 +65%'],
  ['焚风 · 凝胶喷火器',180,24,.121,45,1.82,'增压','灼烧前方 10 米扇面，命中持续燃烧 3 秒'],
  ['霜线 · 冷冻枪',190,49,.205,22,1.58,'深冻','同一目标 1.8 秒内命中两次冻结 1.2 秒，击碎冰尸伤及周围'],
- ['雷公 · 榴弹发射器',235,139,.69,6,2.08,'破片','命中目标或地面时爆炸，爆心半径 3.5 米'],
+ ['雷公 · 榴弹发射器',235,139,.69,6,2.08,'破片','沿弧线抛射，触敌或落地爆炸，基础半径 3.5 米'],
  ['蜂刺 · 射钉枪',145,22,.081,48,1.26,'引信','同一目标累积 7 枚钢钉时引爆，击杀也会引爆残钉'],
- ['断潮 · 锯盘发射器',255,99,.46,12,1.72,'回旋','锯盘在附近敌人间弹射两次，每次造成首击 62% 伤害']
+ ['断潮 · 锯盘发射器',255,99,.46,12,1.72,'回旋','旋转飞行，碰壁可反弹一次，在敌人间弹射两次，每次造成首击 62% 伤害']
 ].map(([name,price,damage,period,mag,load,ability,desc])=>({name,price,damage,period,mag,load,ability,desc,pellets:1}));
 kits.push(
  [['供弹链','每 4 杀补入 8 发'],['穿甲带','多贯穿 2 只'],['曳光','每 9 发命中炸开弹片'],['制动架','瞄准时立即达到满速'],['重锤','每 5 发首击打断杂兵动作'],['蓄势','满速时爆头伤害 +40%']],
@@ -20,12 +20,12 @@ kits.push(
 );
 combos.push(
  [3,0,3,-1,'永动','供弹触发时所有技能冷却缩短 1 秒'],[3,4,7,-1,'铁幕','复仇期间重锤额外产生爆炸'],
- [4,1,5,2,'连环索命','超载中爆头击杀会再射出两道破片'],[4,4,10,-1,'拔枪术','切枪后第一发视为满匣'],
+ [4,1,5,2,'连环索命','超载中爆头击杀会再射出两道破片'],[4,4,11,-1,'穿云','满匣首击命中 12 米外的目标时震晕周围杂兵'],
  [5,0,4,0,'燎原','喷射后一击向 7 米内敌人传火'],[5,5,9,-1,'熔盾','每次生成火墙获得 8 护盾'],
- [6,2,1,1,'冰河','重落地使周围杂兵冻结'],[6,4,11,-1,'雪崩','冰尸碎裂额外震晕周围杂兵'],
+ [6,2,1,1,'冰河','重落地使周围杂兵冻结'],[6,4,10,-1,'雪崩','冰尸碎裂额外震晕周围杂兵'],
  [7,3,8,-1,'清膛','装填时的冲击波半径翻倍'],[7,5,4,0,'爆燃弹','余震在爆心留下火场'],
- [8,1,6,-1,'逐风','奔跑中每发再加一枚钉'],[8,2,13,-1,'雷网','爆钉时麻痹周围杂兵'],
- [9,0,12,-1,'归巢','返程命中使目标灼烧'],[9,3,3,-1,'钟摆','每次弹射命中 4 敌时全技能冷却缩短 1 秒']
+ [8,1,6,-1,'逐风','奔跑中每发再加一枚钉'],[8,2,12,-1,'雷网','爆钉时麻痹周围杂兵'],
+ [9,0,11,-1,'归巢','返程命中使目标灼烧'],[9,3,3,-1,'钟摆','每次弹射命中 4 敌时全技能冷却缩短 1 秒']
 );
 const weaponColors=['#ffdf76','#ff9f48','#48ddff','#ffbc49','#a5ffa9','#ff712a','#79edff','#ff7145','#ee91ff','#76ffcc'];
 function weaponRate(w){
@@ -39,7 +39,7 @@ function penetration(w){
 function directBonus(e,d,j,head){
  const a=wep;
  if(a===3&&head&&has(3,5)&&run.spin>=.99)return 1.4;
- if(a===4)return (1+min(1,d/25)*.65)*(has(4,0)&&aim&&!j?1.35:1)*(has(4,4)&&(run.first||linked(9)&&run.draw)?2:1)*(has(4,5)&&e.type===4?1.3:1);
+ if(a===4)return (1+min(1,d/25)*.65)*(has(4,0)&&aim&&!j?1.35:1)*(has(4,4)&&run.first?2:1)*(has(4,5)&&e.type===4?1.3:1);
  if(a===5&&has(5,3)&&e.burn>0||a===8&&has(8,4))return a===5?1.4:1+.12*(e.nails||0);
  if(a===6&&has(6,3)&&e.frozen>0)return 2;
  if(a===7&&has(7,4))return 1.55;
@@ -65,12 +65,12 @@ function blast(at,r,p,skip){
  nearby(at,r,m=>{if(m!==skip)hit(m,p,false,centerOf(m))});
  spray(at.x,at.y,at.z,14,true);tone(113,33,.27,.44,'triangle')
 }
-function gren(at,w,e){
+function gren(at,w,e,serial){
  const r=3.5+w.special*.45;
  blast(at,r,w.damage*(run.cards.bore?1.18:1)*(run.cards.glass?1.38:1),e);
  if(has(7,0))nearby(at,r,m=>{if(m.type!==4)m.stun=.6});
  if(has(7,1))ricochet(at,e,3,Math.round(w.damage*.4));
- if(has(7,2)&&shots[7]%3===0)layFire(at);
+ if(has(7,2)&&serial%3===0)layFire(at);
 
  if(has(7,5))run.fuses.push({at,r,t:.5,fire:linked(15),p:Math.round(w.damage*.5)})
 }
@@ -109,6 +109,7 @@ function extraImpact(e,head,p,at,first,w){
   if(has(3,4)&&first&&n%5===0){if(e.type!==4)e.stun=.4;if(linked(7)&&focus>0)blast(at,3.6,100)}
   break;
  case 4:
+  if(linked(9)&&run.first&&at.distanceTo(cam.position)>12)stunGroup(at,4,1);
   if(e.dead&&head){
    if(has(4,1))cd=min(.1,cd);
    if(linked(8)&&overdrive>0)ricochet(at,e,2,w.damage);
@@ -118,7 +119,6 @@ function extraImpact(e,head,p,at,first,w){
   e.frost=clock-e.frostAt<1.8?e.frost+1:1;e.frostAt=clock;
   if(e.frost>=2||has(6,5)&&n%4===0){e.frost=0;freeze(e)}
   break;
- case 7:gren(at,w,e);break;
  case 8:{
   if(has(8,5)&&running)slow(e);
   if(has(8,0)){let left=2;nearby(at,5,m=>{if(m!==e&&left-->0)m.nails=min(6,(m.nails||0)+1)})}
@@ -127,18 +127,7 @@ function extraImpact(e,head,p,at,first,w){
    if(e.nails>=7-w.special)burstNails(e,w.damage)
   }break
  }
- case 9:{
-  let source=at,used=new Set([e]);
-  for(let i=0;i<2+w.special;i++){
-   let dst,best=has(9,3)?10:6;
-   nearby(source,best,m=>{const d=hypot(m.x-source.x,m.z-source.z);if(!used.has(m)&&d<best){best=d;dst=m}});
-   if(!dst)break;
-   used.add(dst);if(has(9,1))slow(dst);arc(source,dst,Math.round(p*(has(9,4)?.9:.62)));source=centerOf(dst)
-  }
-  if(has(9,0)&&used.size>1&&!e.dead){arc(source,e,Math.ceil(p*.5));if(linked(18))ignite(e)}
-  if(used.size>=3&&has(9,2))shield(4);
-  if(used.size>=4){if(has(9,5))addAmmo(1);if(linked(19))cooldown(1)}break
- }
+
  }
 }
 function burstNails(e,p){

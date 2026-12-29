@@ -52,37 +52,39 @@ function music(){
 // Short transients and pitch sweeps are scheduled against the audio clock.
 let breath=0,roar=0,crunch=0,sideFoot=1,stepDelay=0;
 function resetFoley(){breath=.36;roar=1.2;crunch=stepDelay=0;sideFoot=1}
-function gunshot(k){
- const t=tone;
- t(1280,180,k===1?.77:.37,k===1?.31:.23,'noise',.058,-.32);t(650,80,.25,.168,'noise',.113,.33);
- switch(k){
- case 4:t(183,31,.29,.91,'sine');t(8600,306,.38,.98,'noise');t(1180,170,.08,.26,'square',.27);break;
- case 5:t(890,128,.24,.53,'noise');t(89,56,.15,.25,'triangle');break;
- case 6:t(2450,970,.19,.16,'square');t(185,1190,.16,.26,'triangle');break;
- case 7:t(188,44,.29,.97,'sine');t(600,87,.23,.89,'noise');break;
- case 8:t(1260,125,.054,.26,'square');t(4350,190,.062,.56,'noise');break;
- case 9:t(97,670,.23,.28,'sawtooth');t(6600,1210,.32,.52,'noise');break;
- case 0: // short, dry crack, the bolt cycles after the report
-  t(9500,730,.092,.87,'noise');t(167,41,.149,.83,'triangle');t(690,117,.042,.18,'square');
-  t(2650,970,.048,.2,'noise',.061,.22);t(960,862,.057,.06,'square',.075,.32);break;
- case 1: // long bass tail, buckshot scatter and a two-part pump
-  t(112,24,.53,1.32,'sine');t(6100,128,.52,1.06,'noise');
-  t(1750,112,.32,.58,'noise',.033,-.29);t(2400,198,.28,.55,'noise',.051,.28);
-  t(740,1940,.16,.26,'noise',.26);t(310,101,.088,.26,'square',.34);
-  t(2800,688,.16,.47,'noise',.386);t(194,68,.09,.29,'triangle',.421);break;
- case 2: // capacitor and short arcs
-  t(138,36,.199,.68,'triangle');t(1620,131,.148,.244,'sawtooth');t(980,2670,.066,.128,'square');
-  t(6700,920,.136,.53,'noise');t(2400,405,.09,.14,'triangle',.072,-.28);t(1810,280,.12,.12,'triangle',.095,.31);break;
- case 3: // alternating belt clacks
-  t(115,28,.185,.95,'triangle');t(4100,208,.169,.78,'noise');t(302,71,.066,.18,'sawtooth');
-  t(2200,560,.049,.23,'noise',.037,.39);t(516,250,.038,.103,'square',.041,-.15);break
+// Composite shots are embedded so file:// launches need no fetch or decoder.
+const weaponClips=[];
+function weaponSound(id,gain=1,rate=1,pan=0,delay=0){
+ if(!ac||save.mute)return;
+ let clip=weaponClips[id];
+ if(!clip){
+  const pcm=atob(gunBank[id]);
+  clip=weaponClips[id]=ac.createBuffer(1,pcm.length,32000);
+  const out=clip.getChannelData(0);
+  for(let i=0;i<pcm.length;i++){
+   const n=pcm.charCodeAt(i)<<24>>24;
+   out[i]=Math.sign(n)*(256**(abs(n)/127)-1)/255
+  }
  }
+ const voice=ac.createBufferSource(),volume=ac.createGain();
+ voice.buffer=clip;voice.playbackRate.value=rate*range(.969,1.031);
+ volume.gain.value=gain;
+ voice.connect(volume);
+ if(pan&&ac.createStereoPanner){
+  const side=ac.createStereoPanner();side.pan.value=clamp(pan,-.85,.85);
+  volume.connect(side);side.connect(mix)
+ }else volume.connect(mix);
+ voice.start(ac.currentTime+delay)
+}
+function gunshot(k){
+ const volume=[1.6,2.05,1.55,1.44,1.94,1.15,1.52,1.81,1.28,1.55][k];
+ weaponSound(k,volume,k===3?.96+run.spin*.1:1)
 }
 function reloadSound(k){
- tone(690,107,.11,.3,'triangle');tone(3400,510,.14,.3,'noise',.085,.17);
- if(k===1)for(let i=0;i<4;i++)tone(1260,380,.114,.27,'noise',.27+i*.265,-.2);
- if(k===2)tone(149,925,.87,.156,'sawtooth',.18);
- if(!k){tone(350,80,.18,.31,'square',.37);tone(1170,461,.14,.38,'noise',.93)}
+ const rate=[1,1.24,.88,.78,.93,.72,1.04,.86,1.27,1.1][k];
+ weaponSound(12,.96,rate,-.18);
+ weaponSound(12,.52,1.3, .15,max(.15,reloadDelay()-.33));
+ if(k===2||k===6)weaponSound(13,.47,.84,.1,.13)
 }
 function foley(dt,v){
  stepDelay-=dt;

@@ -16,10 +16,9 @@ const cards=[
  ['bore','穿甲芯','直射弹多穿一人，溅射和火焰增伤 18%','穿透'],
  ['siphon','饮血','5 米内击杀恢复 4 生命，冷却 2 秒','近战'],
  ['dash','破阵','喷射结束震伤身边敌人并补半匣','机动',0],
- ['quake','落星','跳跃落地引爆冲击波，震晕近敌','机动',1],
+ ['quake','落星','超强跳跃落地引爆冲击波，震晕近敌','机动',1],
  ['surge','热插拔','超载时射速提高 25%，每 4 发弹射一次','电弧',2],
  ['reload','空仓雷','打空弹匣自动换弹时引爆震荡弹','爆破'],
- ['switch','双枪接力','切枪后 3 秒首击伤害翻倍并麻痹周围敌人','换枪',3],
  ['armor','镜面甲','每 12 秒获得 12 护盾，盾破时放电','防护'],
  ['nova','回光','受伤后冻住身边杂兵，冷却 6 秒','冰霜'],
  ['hunt','斩首','爆头击杀装入 2 发并缩短技能冷却 0.4 秒','精准'],
@@ -48,7 +47,7 @@ function resetRun(){
  const last=run?.contract;
  const opts=conditions.map((o,i)=>i).filter(i=>i!==last);
  const contract=level===HUB?last:pick(opts),c=conditions[contract]||conditions[0];
- run={primary:save.equip,contract,density:c[2],pace:c[3],cards:{},picked:[],offer:[],prev:[],next:12,rolls:2,barrier:save.perks[7]*3,spin:0,fuses:[],draw:0,cd:{},jump:false,travel:0,first:false,drain:0,protect:0};
+ run={primary:save.equip,contract,density:c[2],pace:c[3],cards:{},picked:[],offer:[],prev:[],next:12,rolls:2,barrier:save.perks[7]*3,spin:0,fuses:[],cd:{},jump:false,travel:0,first:false,drain:0,protect:0};
 }
 function shield(n){if(health>0)run.barrier=min(50,run.barrier+n)}
 function heal(n){if(health>0)health=min(maxHP(),health+n)}
@@ -62,7 +61,6 @@ function fee(c){
  if(c[0]==='coldFire')return (run.cards.snow||wep===6||run.cards.nova)&&(run.cards.acid||wep===5||has(2,5)&&wep===2);
  if(c[0]==='polar'&&run.cards.nova)return true;
  if(typeof req==='string')return run.cards[req]||({acid:wep===5,snow:wep===6,spark:wep===2,armor:save.perks[7]>0||save.talents[9]&&save.rig[0]||wep===1})[req];
- if(req===3)return save.unlocked.filter(Boolean).length>1;
  if(req===4)return !bossArrived||mobs.some(m=>m.type===4&&!m.dead);
  if(req===5)return supply.some(m=>m.m.visible);
  return save.rig[req]
@@ -106,9 +104,9 @@ function runStatus(){
 function lootBonus(){
  if(run.contract===2)shield(10);
  if(run.cards.crate){timers.fill(0);shield(15)}
- if(save.talents[15]){shield(12);cooldown(3)}
+ if(save.talents[14]){shield(12);cooldown(3)}
 }
-function runBonus(e,d,head){
+function runBonus(e,d,head,firstRound=run.first){
  const a=run.cards;
  let n=run.contract===5?head?1.18:.94:1;
  if(a.shred){e.chain=clock-e.chainAt<1.3?min(5,e.chain+1):0;e.chainAt=clock;n*=1+e.chain*.08}
@@ -119,32 +117,29 @@ function runBonus(e,d,head){
  if(a.range&&d>12)n*=head?1.45:1.35;
  if(a.mark&&e.hp<e.max*.4)n*=1.55;
  if(a.berserk&&health<maxHP()/2)n*=1.45;
- if(a.switch&&run.draw)n*=2;
  if(a.bore&&(wep===5||wep===7))n*=1.18;
- if(save.talents[10]&&run.draw)n*=1.4;
- if(save.talents[11]&&(e.stun>0||e.slow>0))n*=1.25;
- if(save.talents[12]&&d>12)n*=1.2;
- if(save.talents[13]&&e.nails)n*=1.25;
- if(save.talents[14]&&health<=maxHP()*.4)n*=1.28;
- if(save.talents[8]&&run.first)n*=1.3;
+ if(save.talents[10]&&(e.stun>0||e.slow>0))n*=1.25;
+ if(save.talents[11]&&d>12)n*=1.2;
+ if(save.talents[12]&&e.nails)n*=1.25;
+ if(save.talents[13]&&health<=maxHP()*.4)n*=1.28;
+ if(save.talents[8]&&firstRound)n*=1.3;
  n*=1+save.perks[6]*.04*(head?1:0);
  if(e.type===4)n=1+(n-1)*.65;
  return min(3.2,n)
 }
 function stunGroup(at,r,t){nearby(at,r,m=>{if(m.type!==4)m.stun=max(m.stun||0,t)})}
-function runProc(e,at,p,first){
+function runProc(e,at,p,first,seq=volley,loaded=overdrive){
  const a=run.cards;
  if(e&&!e.dead){
   if(a.acid&&first)ignite(e);
-  if(a.snow&&volley%6===0&&first)freeze(e);
+  if(a.snow&&seq%6===0&&first)freeze(e);
   if(e.frozen>0&&a.coldFire&&e.burn>0){e.burn=e.frozen=0;blast(at,4.8,128)}
   if(e.stun>0&&a.tesla&&ready('tesla',.45))ricochet(at,e,3,54)
  }
  if(!first)return;
- if(a.switch&&run.draw)stunGroup(at,4,.7);
- if(a.spark&&volley%5===0||a.surge&&overdrive>0&&volley%4===0)ricochet(at,e,2,Math.ceil(p*.45));
+ if(a.spark&&seq%5===0||a.surge&&loaded>0&&seq%4===0)ricochet(at,e,2,Math.ceil(p*.45));
  if(a.guard&&run.barrier>=2){run.barrier-=2;ricochet(at,e,2,52)}
- if(a.storm&&volley%5===0){stunGroup(at,3,.55);blast(at,3,48)}
+ if(a.storm&&seq%5===0){stunGroup(at,3,.55);blast(at,3,48)}
 }
 function runKill(e,head){
  const a=run.cards,at=centerOf(e);
@@ -163,7 +158,6 @@ function runKill(e,head){
 }
 function runTick(dt){
  const a=run.cards;
- if(run.draw&&clock>run.draw)run.draw=0;
  if(a.medic&&ready('heal',15))heal(6);
  if(a.armor&&ready('armor',12))shield(12);
  if(run.shieldDelay&&clock>=run.shieldDelay){run.shieldDelay=0;shield(save.perks[7]*3)}

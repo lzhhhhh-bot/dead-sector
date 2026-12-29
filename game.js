@@ -20,7 +20,9 @@ for(const k of ['sentry','fort','mount','belt','wall','timer','alert','underAtta
 // Grow the existing save and each preset without losing ownership or socket choices.
 function expandBuild(p,owned=false){
  p.perks=upgrades.map((_,i)=>p.perks?.[i]||0);
- p.talents=traits.map((_,i)=>!!p.talents?.[i]);
+ // Retire the old draw perk in both the live build and saved presets.
+ const old=p.talents||[];
+ p.talents=traits.map((_,i)=>!!old[i+(old.length===16&&i>=10?1:0)]);
  p.kit=weapons.map((_,k)=>kits[k].map((v,j)=>p.kit?.[k]?.[j]??(owned?0:false)))
 }
 expandBuild(save,true);for(const p of save.presets)if(p)expandBuild(p);
@@ -63,7 +65,7 @@ function tone(a,b,t,vol=.2,type='sine',lag=0,pan=0){
 function click(){audio();tone(660,210,.07,.18,'square')}
 function soundIcon(){$('sound').innerHTML=svg('M3 9h4l5-5v16l-5-5H3z'+(save.mute?'M16 9l6 6m0-6-6 6':'M15 8q5 4 0 8m3-11q8 7 0 14'));$('sound').ariaLabel=save.mute?'打开音效':'关闭音效'}
 $('sound').onclick=()=>{audio();save.mute=!save.mute;if(mix)mix.gain.value=save.mute?0:.34;soundIcon();persist();click()};
-$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else document.documentElement.requestFullscreen?.().catch(()=>{})};
+$('full').onclick=()=>{if(document.fullscreenElement)document.exitFullscreen();else if(touch)orientGame();else document.documentElement.requestFullscreen?.().catch(()=>{})};
 let mode='home',level=0,round=0,earned=0,kills=0,clock=0;
 let danger=[],mobs=[],particles=[],numbers=[],incoming=[],links=[],pools=[],wep,ammo,cd,loading,runCycle,hurt,lockout,mark,headHit,kick,burst,dash,boost;
 let goal,left,delay,alarmed,bossPending,comm,commTime,shake;
@@ -118,7 +120,7 @@ function home(){
  btn(images[0]+'进入基地','start(HUB)','go'),btn(images[1]+'基地管理','start(HUB,true)'),btn(images[2]+'生存手册','records()'))+'</div>')
 }
 function records(){
- show('records','<div class="row"><h2>生存手册</h2>'+btn('返回','home()')+'</div><div class="strip">外出与撤离</div><p>每趟限时 3 至 5 分钟。临时强化只在本趟生效，按 Tab 或暂停查看。每箱只能开一次。最后 60 秒，回出发地蓝圈按 E 或点「呼叫撤离」，留在圈内 '+evacTime()+' 秒。离圈要重新呼叫。击杀首领不是撤离条件。</p><div class="strip">零件与物资</div><p>右上角显示成功撤离能带回的零件和上限。击杀、开箱积累回收零件，成功撤离另有奖励。阵亡只带回回收零件的 20%，向下取整。主动放弃或超时，本趟收入全部丢失。已入库的物资和零件不受影响。</p><p>G 引尸只影响当前一波，增加敌人数，每只非首领敌人提供的回收进度提高 50%。每波限用一次，不能提高单趟上限。橙圈会自爆，绿圈有毒，直线冲锋要侧移。</p><div class="strip">操作</div><p>'+(touch?'左手摇杆推到底疾跑，右手滑动瞄准。点击屏幕按钮使用已安装的改装。':'WASD 移动，Shift 疾跑，左键开火，右键瞄准，R 换弹，1–9 和 0 换枪，Esc 暂停。安装后 Q 喷射、空格跳跃、F 超载。')+' 在基地按 B 管理，走近并面向幸存者按 E 互动。找秦教官分配训练点，首件外出改装免费，重置加点和更换已购插件免费。</p>')
+ show('records','<div class="row"><h2>生存手册</h2>'+btn('返回','home()')+'</div><div class="strip">外出与撤离</div><p>每趟限时 3 至 5 分钟。临时强化只在本趟生效，按 Tab 或暂停查看。每箱只能开一次。最后 60 秒，回出发地蓝圈按 E 或点「呼叫撤离」，留在圈内 '+evacTime()+' 秒。离圈要重新呼叫。击杀首领不是撤离条件。</p><div class="strip">零件与物资</div><p>右上角显示成功撤离能带回的零件和上限。击杀、开箱积累回收零件，成功撤离另有奖励。阵亡只带回回收零件的 20%，向下取整。主动放弃或超时，本趟收入全部丢失。已入库的物资和零件不受影响。</p><p>G 引尸只影响当前一波，增加敌人数，每只非首领敌人提供的回收进度提高 50%。每波限用一次，不能提高单趟上限。橙圈会自爆，绿圈有毒，直线冲锋要侧移。</p><div class="strip">操作</div><p>'+(touch?'左手摇杆推到底疾跑，右手滑动瞄准。按住开火键并拖动可边射击边转向，推得越远转得越快，回中保持方向，松开停火。点击屏幕按钮使用已安装的改装。':'WASD 移动，Shift 疾跑，左键开火，右键瞄准，R 换弹，Esc 暂停。空格跳跃，C 或左 Ctrl 闪避。安装后 Q 喷射、X 强跳、F 超载。')+' 外出时跳跃消耗 12 体力。闪避消耗 20 体力，沿移动方向闪开 3.25 米，短暂无敌，原地按则后撤。冷却 1.25 秒。 在基地按 B 管理，走近并面向幸存者按 E 互动。每趟只能带一把枪。找老罗选定出击武器，找秦教官分配训练点，首件外出改装免费，重置加点和更换已购插件免费。</p>')
 }
 function intel(){
  show('intel','<div class="row"><h2>老梁 · 首领档案</h2>'+btn('返回基地','resume()')+'</div>'+routes.map(i=>'<div class="strip"><h3>'+stageNames[i]+'　/　'+bossNames[i]+'</h3><p>'+bossTips[i]+'</p></div>').join('')+'<small>首领半血后会改变攻势。护甲会削弱连击加成和重复命中的弹丸。金色菱形标出位置，破绽期间瞄准发光核心。每趟最多一只，击杀额外携带 5 / 7 / 10 / 12 / 15 物资，撤离后入库。</small>')
@@ -130,9 +132,10 @@ function campMenu(){
  show('command','<div class="row"><h2>七号幸存者基地</h2>'+btn('返回基地','resume()')+'</div>'+statusLine()+
  '<div class="campgrid">'+gearPanel()+'<div class="stack">'+btn('外出搜集　/　阿隼','expedition()','go')+btn('人物训练　/　秦教官　·　'+credits()+' 点','academy()')+btn('武器工坊　/　老罗','shop(save.equip)')+btn('基地建设　/　医务 · 回收 · 通讯','buildOffice()')+btn('首领档案　/　老梁','intel()')+'</div></div>')
 }
-function expedition(){
- show('sortie','<div class="row"><h2>外出搜集</h2>'+btn('返回基地','resume()')+'</div>'+statusLine()+'<div class="stack">'+
- routes.map((i,d)=>btn('<b>0'+(d+1)+'</b><span>'+stageNames[i]+'<small>'+risk[i]+'　'+durations[i]/60+' 分钟</small></span><strong>上限 '+caps[i]+' 零件</strong>','start('+i+')',d===0?'go':'')).join('')+'</div><p>每趟随机战况，临时强化在结算后清空。尸潮会参考带出和实际开火的武器。最后 60 秒回起点蓝圈，按 E 呼叫撤离并停留 '+evacTime()+' 秒。超时丢失本趟全部收益。</p>',true)
+function expedition(choose=false){
+ const locker=choose?'<div class="locker">'+weapons.map((w,k)=>save.unlocked[k]?btn(w.name,'save.equip='+k+';expedition()',k===save.equip?'installed':''):'').join('')+'<small>可选已解锁的枪械，找老罗可购买新枪。</small></div>':'';
+ show('sortie','<div class="row"><h2>外出搜集</h2>'+btn('返回基地','resume()')+'</div>'+statusLine()+
+ '<div class="row sortie-gun"><span>本趟仅带　<strong>'+weapons[save.equip].name+'</strong></span>'+btn(choose?'收起':'去选枪','expedition('+!choose+')')+'</div>'+locker+'<div class="stack routes">'+routes.map((i,d)=>btn('<b>0'+(d+1)+'</b><span>'+stageNames[i]+'<small>'+risk[i]+'　'+durations[i]/60+' 分钟</small></span><strong>上限 '+caps[i]+' 零件</strong>','start('+i+')',d===0?'go':'')).join('')+'</div><p>每趟随机战况，临时强化在结算后清空。最后 60 秒回起点蓝圈，按 E 呼叫撤离并停留 '+evacTime()+' 秒。超时丢失本趟全部收益。</p>',true)
 }
 function interact(){
  if(level!==HUB||mode!=='playing')return;
@@ -197,8 +200,8 @@ function baseUpdate(dt,v){
  const label=closest<0?'基地管理':depots[closest][2];
  $('alarm').textContent=(touch?'':'E · ')+label;
  playerSlide();px=clamp(px,-14.15,14.15);pz=clamp(pz,1.85,22.8);
- cam.position.set(px,1.63+sin(runCycle*2)*min(1,v)*.03,pz);
- cam.rotation.set(pitch,yaw,0,'YXZ');cam.updateMatrixWorld();cam.fov=72;cam.updateProjectionMatrix();skybox.position.copy(cam.position);
+ cam.position.set(px,1.63+jumpY-.15*leanStep()+sin(runCycle*2)*min(1,v)*.03,pz);
+ cam.rotation.set(pitch,yaw,bankAngle*leanStep(),'YXZ');cam.updateMatrixWorld();cam.fov=72;cam.updateProjectionMatrix();skybox.position.copy(cam.position);
  effects(dt);bodies()
 }
 function pause(){
@@ -229,19 +232,19 @@ function purchase(k,i){
 }
 function shop(k){
  const w=stats(k),u=save.unlocked[k];
- show('shop','<div class="row"><h2>武器工坊</h2>'+btn('返回基地','resume()')+'</div><div class="tabs guns">'+weapons.map((v,i)=>btn('<b>'+((i+1)%10)+'</b>'+v.name.split(' ')[0]+(i===save.equip?' ◆':''),'shop('+i+')',i===k?'sel':'')).join('')+'</div>'+
- '<div class="strip"><div class="row"><h3>'+w.name+'</h3>'+(!u?btn('解锁 '+w.price+' 零件','purchase('+k+',-1)','go',save.cash<w.price):btn(k===save.equip?'出击武器':'设为主武器','save.equip='+k+';shop('+k+')','go',save.equip===k))+'</div>'+
+ show('shop','<div class="row"><h2>武器工坊</h2>'+btn('返回基地','resume()')+'</div><div class="tabs guns">'+weapons.map((v,i)=>btn(v.name.split(' ')[0]+(i===save.equip?' ◆':''),'shop('+i+')',i===k?'sel':'')).join('')+'</div>'+
+ '<div class="strip"><div class="row"><h3>'+w.name+'</h3>'+(!u?btn('解锁 '+w.price+' 零件','purchase('+k+',-1)','go',save.cash<w.price):btn(k===save.equip?'出击武器':'选作出击武器','save.equip='+k+';shop('+k+')','go',save.equip===k))+'</div>'+
  '<p>伤害 <strong>'+w.damage+(w.pellets>1?' × '+w.pellets:'')+'</strong>　射速 <strong>'+(1/w.period).toFixed(1)+'/秒</strong>　弹匣 <strong>'+w.mag+'</strong></p><small>'+w.ability+'　/　'+w.desc+'</small></div><div class="mods">'+
  modNames.map((n,i)=>{let cost=price(k,i),lv=save.mods[k][i],full=lv>=maxMods[i];return btn('<div>'+(i===3?w.ability:n)+'　'+lv+'/'+maxMods[i]+'<small>'+['单发伤害 +22%','基础射速 +16%','基础载弹 +25%',['穿透 +1','弹丸 +2','电弧跳跃 +1','满速射速 +6%','穿透 +1','火焰射程 +2 米','冻结时间 +0.2 秒','爆炸半径 +0.45 米','引爆所需钉数 −1','弹射次数 +1'][k]][i]+'</small></div><b>'+(full?'已满':scrap+cost)+'</b>','purchase('+k+','+i+')','',!u||full||save.cash<cost)}).join('')+'</div>'+kitButtons(k)+recipes(k))
 }
 function say(msg,time=4){comm=msg;commTime=time}
 function start(i,manage=false){
  if(i!==HUB&&!fields[i])return;
- audio();
+ audio();if(touch&&!orientationActive)orientGame();
  if(!renderer){
   try{renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.autoClear=false;$('world').appendChild(renderer.domElement)}catch{show('error','<h2>无法启用 WebGL</h2><p>请开启浏览器硬件加速后重试。</p>'+btn('返回','home()'));return}
  }
- resetControls();level=i;resetRig();resetRun();salvage=boarding=0;evac=false;remaining=durations[i]||0;round=0;earned=kills=0;clock=0;px=0;pz=4.5;health=maxHP();resetMusic();resetFoley();yaw=0;pitch=-.149;
+ resetControls();level=i;resetRig();resetRun();resetFlight();salvage=boarding=0;evac=false;remaining=durations[i]||0;round=0;earned=kills=0;clock=0;px=0;pz=4.5;health=maxHP();resetMusic();resetFoley();yaw=0;pitch=-.149;
  wep=save.equip;ammo=weapons.map((_,j)=>stats(j).mag);cd=loading=runCycle=hurt=lockout=mark=kick=burst=dash=boost=shake=0;
  charged=[];danger=[];mobs=[];particles=[];numbers=[];incoming=[];links=[];pools=[];
  haul=0;alarmed=false;bossPending=false;bossArrived=false;
@@ -262,7 +265,7 @@ function resume(){
  mode='playing';menu.hidden=true;$('touch').hidden=!touch;$('play').hidden=false;
  resize();last=performance.now();audio();$('return').hidden=level!==HUB;$('return').textContent=touch?'基地管理':'B · 管理';
  $('alarm').hidden=level<HUB&&alarmed;
- $('swap').hidden=$('reload').hidden=level>=HUB;$('fire').hidden=level===HUB;
+ $('reload').hidden=level>=HUB;$('fire').hidden=level===HUB;
  if(!touch&&!document.pointerLockElement)capture()
 }
 
@@ -371,7 +374,6 @@ function shoot(){
  if(loading||cd>0)return;
  if(!overdrive&&ammo[wep]===0){reload();return}
  const w=stats(wep);
- if(!shots[wep]&&firepower(wep)>pressure){run.primary=wep;pressure=firepower(wep)}
  volley++;shots[wep]++;dashRefund=exploded=explodedPulse=false;run.first=ammo[wep]===w.mag&&!overdrive;
  if(!overdrive)ammo[wep]--;
  cd=max(-.014,cd)+weaponRate(w)*(boost>0?(run.cards.boost?.65:.76):1)*(run.cards.surge&&overdrive?.8:1);
@@ -379,6 +381,10 @@ function shoot(){
  gunshot(wep);
  const hits=[],origin=flares[wep].getWorldPosition(V()),scale=Math.tan(cam.fov*PI/360)/Math.tan(eye.fov*PI/360);
  origin.x*=scale;origin.y*=scale;origin.applyMatrix4(cam.matrixWorld);
+ if(wep===7||wep===9){
+  launchRound(w,origin,V(0,0,-1).applyQuaternion(cam.quaternion));
+  return
+ }
  if(wep===5)flame(w,origin,V(0,0,-1).applyQuaternion(cam.quaternion));
  else for(let i=0;i<w.pellets;i++){
   let spread=i?(aim&&has(1,2)?.053:.117):(wep===4?.001:aim?.002:wep===3?.016:.008),a=rnd()*TAU,rad=rnd()**.6*spread;
@@ -418,11 +424,11 @@ function shoot(){
   }
   if(!hits.length&&i===0){
    if(limit<99){
-    let at=cam.position.clone().addScaledVector(dir,max(.1,limit-.12));if(wep===7)gren(at,w,null);else spray(at.x,at.y,at.z,5,true)
+    let at=cam.position.clone().addScaledVector(dir,max(.1,limit-.12));spray(at.x,at.y,at.z,5,true)
    }
   }
  }
- run.draw=0;
+
  if(mark>0)tone(headHit?1490:680,260,.075,.14,'triangle')
 }
 function reload(){
@@ -431,17 +437,6 @@ function reload(){
  if(!ammo[wep]&&run.cards.reload)blast(cam.position.clone(),5,95);
  if(wep===7&&has(7,3))blast(cam.position.clone(),linked(14)?8:4,115);
  loading=reloadDelay();reloadSound(wep)
-}
-function swap(k){
- if(level>=HUB)return;
- if(mode!=='playing'||k===wep)return;
- if(!save.unlocked[k]){say('在武器工坊解锁'+weapons[k].name,1.4);return}
- run.draw=clock+3;run.spin=0;wep=k;loading=0;cd=max(cd,.21);kick=.36;tone(1900,400,.19,.3,'noise')
-}
-function cycle(step=1){
- if(level>=HUB)return;
- for(let i=1;i<weapons.length;i++){const j=(wep+i*step+weapons.length)%weapons.length;if(save.unlocked[j]){swap(j);return}}
- say('回到工坊可解锁更多武器',1.4)
 }
 function wound(n,x,z){
  if(lockout>0||health<=0)return;
@@ -506,25 +501,33 @@ function update(dt){
  if(floor(clock)!==floor(clock-dt)&&floor(clock)%5===0)persist();
  hurt-=dt;mark-=dt;commTime-=dt;boost-=dt;lockout-=dt;cd=max(-.05,cd-dt);kick*=Math.exp(-16*dt);burst-=dt;shake*=Math.exp(-22*dt);
  if(loading>0){loading=max(0,loading-dt);if(!loading){if(run.cards.reloadJet)timers[0]=0;ammo[wep]=stats(wep).mag;tone(1280,360,.118,.22,'square')}}
+ if(firing&&fireStick.id!==null){
+  yaw-=fireStick.x*3.25*dt;
+  pitch=clamp(pitch-fireStick.y*1.88*dt,-1.19,1.05)
+ }
  yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*2.25;
  pitch=clamp(pitch+((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*dt*1.42,-1.19,1.05);
- const {x,z,v}=moveInput();
+ const {x,z,v}=moveInput();moveFeedback(dt);
  if(level<HUB)moveField(dt,x,z,v);
  else{
   running=keys.ShiftLeft||keys.ShiftRight||touch;
   const speed=(aim?3.65:running?7.9:5.65)*dt/max(1,v);
   runCycle+=min(v,1)*speed*2.12;
-  px+=(cos(yaw)*x+sin(yaw)*z)*speed;pz+=(cos(yaw)*z-sin(yaw)*x)*speed
+  if(dodgeTime>0)dodgeStep(dt,-Infinity);
+  else {px+=(cos(yaw)*x+sin(yaw)*z)*speed;pz+=(cos(yaw)*z-sin(yaw)*x)*speed}
+  if(!grounded){jumpY=max(0,jumpY+lift*dt-10.5*dt*dt);lift-=21*dt;if(!jumpY){grounded=true;lift=0}}
  }
  foley(dt,v);undeadSound(dt);hazards(dt);
  if(level===HUB){baseUpdate(dt,v);return}
  runTick(dt);playerSlide();animateEnemies(dt);if(health<=0){end(false);return}playerSlide();if(sortieTick(dt))return
  waveProgress(dt);if(mode!=='playing')return;
  if(clock>=run.next&&remaining>8&&!boarding){openDraft();return}
- cam.position.set(px,(altitude(px,pz)+jumpY+1.54)+sin(runCycle*2)*min(1,v)*.031,pz);
- cam.rotation.set(pitch+kick*.009,yaw,shake*range(-.3,.3),'YXZ');cam.updateMatrixWorld();
+ cam.position.set(px,(altitude(px,pz)+jumpY+1.54)-.15*leanStep()+sin(runCycle*2)*min(1,v)*.031,pz);
+ cam.rotation.set(pitch+kick*.009,yaw,bankAngle*leanStep()+shake*range(-.3,.3),'YXZ');cam.updateMatrixWorld();
  cam.fov+=( (aim?49:71)-cam.fov)*min(1,dt*14);cam.updateProjectionMatrix();skybox.position.copy(cam.position);
+ stepFlight(dt);
  if(firing)shoot();
+ drawFlight();
  if(!overdrive&&ammo[wep]===0&&cd<=0)reload();
  const down=loading?sin(PI*loading/reloadDelay()):0;
  gun.position.set((aim?.018:.277)+sin(runCycle)*.012,-(aim?.237:.275)+.008*sin(clock*2)+kick*.016-down*.07+cos(runCycle*2)*.008, (aim?-.15:-.146)+kick*.097);
@@ -572,8 +575,43 @@ function effects(dt){
  for(const n of numbers)n.time-=dt;numbers=numbers.filter(n=>n.time>0)
 }
 window.addEventListener("pagehide",persist);
+// Use native rotation when available, otherwise turn the entire UI and invert touch coordinates.
+let orientationActive=false,quarter=0;
+const wantsWide=()=>save.orientation!=='portrait';
+async function orientGame(){
+ if(!touch)return;
+ orientationActive=true;resize();
+ try{
+  if(!document.fullscreenElement)await document.documentElement.requestFullscreen?.({navigationUI:'hide'});
+  await screen.orientation?.lock?.(wantsWide()?'landscape':'portrait')
+ }catch{/* Safari and windowed browsers can still rotate the stage. */}
+ resize()
+}
+$('rotate').onclick=()=>{
+ save.orientation=wantsWide()?'portrait':'landscape';persist();orientGame()
+};
+function gamePoint(e){
+ if(quarter===1)return {x:e.clientY,y:innerWidth-e.clientX};
+ if(quarter===-1)return {x:innerHeight-e.clientY,y:e.clientX};
+ return {x:e.clientX,y:e.clientY}
+}
 function resize(){
- width=innerWidth;height=innerHeight;fx.width=width;fx.height=height;
+ const prior=quarter,portrait=innerHeight>innerWidth;
+ quarter=touch&&orientationActive&&portrait===wantsWide()?(portrait?1:-1):0;
+ width=quarter?innerHeight:innerWidth;height=quarter?innerWidth:innerHeight;
+ const stage=$('stage');
+ stage.style.width=width+'px';stage.style.height=height+'px';
+ stage.style.transform=quarter===1?'translateX('+innerWidth+'px) rotate(90deg)':quarter===-1?'translateY('+innerHeight+'px) rotate(-90deg)':'none';
+ $('rotate').hidden=!touch;
+ if(touch){
+  const label=orientationActive?(wantsWide()?'切竖屏':'切横屏'):(wantsWide()?'默认横屏':'默认竖屏');
+  $('rotate').innerHTML=svg('M3 11a9 9 0 0 1 15-6l3 3m0-5v5h-5M21 13a9 9 0 0 1-15 6l-3-3m0 5v-5h5')+label;
+  $('rotate').title=wantsWide()?'切换到竖屏':'切换到横屏'
+ }
+ if(prior!==quarter||fingers.size){
+  resetControls();$('pad').style.left=$('pad').style.top=''
+ }
+ fx.width=width;fx.height=height;
  unitPx=clamp(min(width/1080,height/650),.72,1.7);
  const aspect=width/height;
  if(renderer){let h=min(height,540,Math.round(1060/aspect));renderer.setSize(Math.round(h*aspect),h,false)}
@@ -616,7 +654,7 @@ function hud(){
    const tx=clamp((1+a.x)*cx,76*u,w-76*u),ty=clamp((1-a.y)*cy+17*u,115*u,h-135*u);
    rect(tx-69*u,ty-24*u,138*u,35*u,panel);txt((!touch&&closest===i?'E  ':'')+name,tx,ty,16,i===1?'#70ffda':orange,'center')
   }
-  txt(touch?'左侧移动　右侧转向　点击管理选择设施':'WASD 移动　 E 与设施互动　 B 管理基地　 Esc 暂停',cx,h-87*u,15,cream,'center');
+  txt(touch?'左侧移动　右侧转向　点击管理选择设施':'WASD 移动　 空格 跳跃　 C 闪避　 E 互动　 B 管理基地',cx,h-87*u,15,cream,'center');
   rect(cx-2,cy-2,4,4,cream);return
  }
  if(clock<7&&!touch&&level===0&&!kills&&w>=570)txt('Shift  奔跑    左键  射击    右键  瞄准    R  装填    最后 60 秒撤离',cx,h-129*u,14,cream,'center');
@@ -676,15 +714,19 @@ function hud(){
  rect(17*u,y-23*u,len,21*u,panel);
  txt(winded?'力竭':'体力',24*u,y-8*u,13,winded?orange:'#73ecde');
  rect(59*u,y-16*u,len-52*u,7*u,'#2b4649');rect(59*u,y-16*u,(len-52*u)*stamina/maxStamina(),7*u,winded?orange:'#69e6ca');
+ if(!touch&&!port){
+  const readyJump=grounded&&stamina>=12,readyDodge=grounded&&stamina>=20&&!dodgeCD;
+  txt('空格 跳跃',24*u,y-32*u,13,readyJump?cream:'#a2aab1');
+  txt('C '+(dodgeCD?dodgeCD.toFixed(1)+'s':'闪避'),126*u,y-32*u,13,readyDodge?'#73ecde':'#a2aab1')
+ }
  if(run.barrier)txt('盾 '+run.barrier,(port?151:216)*u,y+32*u,port?11:14,'#73ecde','right');
  if(!port&&w>=850*u)txt('强化 '+run.picked.length+'/7'+(run.next<Infinity?'　'+max(0,Math.ceil(run.next-clock))+' 秒':''),32*u,92*u,13,'#73ecde');
- if(boost>0)txt(run.cards.boost?'狂热 +54% 射速':'狂热  +32% 射速',24*u,y-30*u,15,orange);
+ if(boost>0)txt(run.cards.boost?'狂热 +54% 射速':'狂热  +32% 射速',24*u,y-52*u,15,orange);
  if(comboTime>0)txt(comboText,w-25*u,y-9*u,14,'#75ebf6','right');
  if(warningTime>0&&!(boss?.cast>0))txt(warning,cx,cy-62*u,16,'#ffcc64','center');
  const start=w-(port?162:215)*u;rect(start,y,w-start-17*u,63*u,panel);
  txt(stats(wep).name,start+13*u,y+22*u,14,orange);
  txt(overdrive?'∞  '+overdrive.toFixed(1)+'s':ammo[wep]+' / '+stats(wep).mag,start+12*u,y+53*u,27,ammo[wep]<4?'#ff7944':cream);
- if(!port)txt('[ '+((wep+1)%10)+' ]',w-30*u,y+48*u,14,'#ccc8bf','right')
 }
 function frame(now){
  requestAnimationFrame(frame);const dt=min(.065,max(.0001,(now-last)/1000));last=now;
@@ -697,7 +739,22 @@ function capture(){
   try{fx.requestPointerLock()?.catch(()=>{})}catch{}
  }
 }
+const fireStick={id:null,x:0,y:0};
+function steerFire(dx,dy){
+ const d=hypot(dx,dy),radius=44,dead=5;
+ const force=clamp((d-dead)/(radius-dead),0,1)**1.48;
+ const ux=dx/max(d,1),uy=dy/max(d,1);
+ fireStick.x=ux*force;fireStick.y=uy*force;
+ const knob=min(radius,d)*.65;
+ $('fire').style.setProperty('--sx',(ux*knob)+'px');
+ $('fire').style.setProperty('--sy',(uy*knob)+'px')
+}
+function stopFire(){
+ firing=false;fireStick.id=null;fireStick.x=fireStick.y=0;
+ $('fire').classList.remove('held')
+}
 function resetControls(){
+ stopFire();
  keys={};joy.x=joy.z=0;firing=aim=drag=false;fingers.clear();$('pad').firstChild.style.transform=''
 }
 const fingers=new Map();
@@ -709,6 +766,7 @@ document.addEventListener('pointerlockchange',()=>{
  if(pointing&&!document.pointerLockElement)pause();pointing=!!document.pointerLockElement
 });
 window.addEventListener('resize',resize);
+document.addEventListener('fullscreenchange',resize);
 window.addEventListener('blur',()=>{resetControls();pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 document.addEventListener('contextmenu',e=>e.preventDefault());
@@ -720,8 +778,10 @@ window.addEventListener('keydown',e=>{
  if(mode!=='playing')return;
  e.preventDefault();keys[e.code]=true;if(e.repeat)return;
  if(e.code==='KeyB'&&level===HUB)campMenu();if(e.code==='KeyE'){if(level===HUB)interact();else extract()}if(e.code==='KeyR')reload();if(e.code==='KeyG')alarm();
- if(e.code==='KeyQ')activate(0);if(e.code==='Space')activate(1);if(e.code==='KeyF')activate(2);
- if(/^Digit[0-9]$/.test(e.code))swap((+e.code.at(-1)+9)%10);if(e.code==='Tab')pause()
+ if(e.code==='KeyQ')activate(0);if(e.code==='KeyX')activate(1);if(e.code==='KeyF')activate(2);
+ if(e.code==='Space')basicMove(false);
+ if(e.code==='KeyC'||e.code==='ControlLeft')basicMove(true);
+ if(e.code==='Tab')pause()
 });
 window.addEventListener('keyup',e=>keys[e.code]=false);
 window.addEventListener('pointerdown',e=>{
@@ -729,30 +789,39 @@ window.addEventListener('pointerdown',e=>{
  if(e.pointerType==='mouse'){
   if(e.button===0){drag=firing=true;if(!touch)capture()}if(e.button===2)aim=true;return
  }
- touch=true;$('touch').hidden=false;
- const role=e.target.id==='fire'?'fire':e.clientX<width*.43?'move':'look';
- if(role==='fire')firing=true;
- fingers.set(e.pointerId,{role,x:e.clientX,y:e.clientY});
- if(role==='move'){$('pad').style.left=e.clientX-46+'px';$('pad').style.top=e.clientY-46+'px'}
+ if(!touch){touch=true;orientGame()}$('touch').hidden=false;
+ const pos=gamePoint(e);
+ const role=e.target.id==='fire'?'fire':pos.x<width*.43?'move':'look';
+ if(role==='fire'){
+  if(fireStick.id!==null)return;
+  if(e.cancelable)e.preventDefault();
+  firing=true;fireStick.id=e.pointerId;
+  $('fire').classList.add('held');steerFire(0,0);
+  if(e.target.hasPointerCapture?.(e.pointerId)===false&&e.isTrusted)e.target.setPointerCapture(e.pointerId)
+ }
+ fingers.set(e.pointerId,{role,x:pos.x,y:pos.y});
+ if(role==='move'){$('pad').style.left=pos.x-46+'px';$('pad').style.top=pos.y-46+'px'}
 });
 window.addEventListener('pointermove',e=>{
  if(mode!=='playing')return;
  if(e.pointerType==='mouse'){if(drag||document.pointerLockElement)look(e.movementX,e.movementY);return}
  const f=fingers.get(e.pointerId);if(!f)return;
- const dx=e.clientX-f.x,dy=e.clientY-f.y;
+ const pos=gamePoint(e),dx=pos.x-f.x,dy=pos.y-f.y;
+ if(f.role==='fire'){steerFire(dx,dy);return}
  if(f.role==='move'){
   let d=max(42,hypot(dx,dy));joy.x=dx/d;joy.z=dy/d;$('pad').firstChild.style.transform='translate('+joy.x*40+'px,'+joy.z*40+'px)'
- }else{look(dx*2,dy*2);f.x=e.clientX;f.y=e.clientY}
+ }else{look(dx*2,dy*2);f.x=pos.x;f.y=pos.y}
 });
 function release(e){
  if(e.pointerType==='mouse'){if(e.button===2)aim=false;else drag=firing=false;return}
  const f=fingers.get(e.pointerId);if(!f)return;
  if(f.role==='move'){joy.x=joy.z=0;$('pad').firstChild.style.transform=''}
- if(f.role==='fire')firing=false;fingers.delete(e.pointerId)
+ if(f.role==='fire')stopFire();fingers.delete(e.pointerId)
 }
+$('fire').addEventListener('lostpointercapture',e=>{if(e.pointerId===fireStick.id)release(e)});
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
-window.addEventListener('wheel',()=>{if(mode==='playing')cycle(e.deltaY<0?-1:1)});
-$('return').onclick=back;$('pause').onclick=pause;$('alarm').onclick=alarm;$('swap').onclick=()=>cycle();$('reload').onclick=reload;
+$('hop').onpointerdown=()=>basicMove(false);$('evade').onpointerdown=()=>basicMove(true);
+$('return').onclick=back;$('pause').onclick=pause;$('alarm').onclick=alarm;$('reload').onclick=reload;
 content.addEventListener('click',e=>{if(e.target.closest('button'))click()},true);
 resize();soundIcon();home();requestAnimationFrame(frame);
 for(let i=0;i<3;i++)$('device'+i).onclick=()=>activate(i)
