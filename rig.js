@@ -1,6 +1,7 @@
 'use strict';
 const upgrades=[
- ['强健','生命上限 +10'],['耐力','体力上限 +10'],['防护','外出减伤 +4%'],['快手','换弹耗时 −6%']
+ ['强健','生命上限 +10'],['耐力','体力上限 +10'],['防护','外出减伤 +4%'],['快手','换弹耗时 −6%'],
+ ['调息','体力恢复速度 +10%'],['整备','主动技能冷却 −4%'],['精准','爆头伤害 +4%'],['护甲','开局护盾 +3，受击后 8 秒无伤补回同等护盾']
 ];
 const devices=[
  ['动力喷射','Q','沿移动方向突进 7 米',7],
@@ -8,25 +9,28 @@ const devices=[
  ['超载弹匣','F','立即中断装填，5 秒内不耗弹',32]
 ];
 const maxStamina=()=>100+save.perks[1]*10;
-const rank=()=>min(23,1+floor(save.total/75));
+const rank=()=>min(36,1+floor(save.total/75));
 const credits=()=>rank()-save.perks.reduce((n,x)=>n+x,0)-save.talents.filter(Boolean).length;
 const reloadDelay=()=>stats(wep).load*(1-.06*save.perks[3]);
 const rigCost=()=>save.rig.some(Boolean)?40:0;
 let stamina=100,winded=false,running=false,rest=0,jumpY=0,lift=0,grounded=true,jet=0,jetX=0,jetZ=0,overdrive=0;
 let timers=[0,0,0],traces=[],volley=0;
-function gearPanel(){
+function academy(){
  const rows=upgrades.map(([name,effect],i)=>{
   const n=save.perks[i];return btn('<span>'+name+'　'+n+'/5<small>'+effect+'</small></span><b>'+(n===5?'满':'＋')+'</b>','train('+i+')','',n>=5||!credits())
  }).join('');
+ show('academy','<div class="row"><h2>秦教官 · 人物训练</h2>'+btn('返回基地','resume()')+'</div><div class="avatar"><div class="row"><h3>基础属性　'+credits()+' 点可用</h3>'+btn('免费重置','respec()','',rank()===credits())+'</div><small>每次训练消耗 1 点　·　'+(rank()===36?'已达 36 点上限':'再清剿 '+(75-save.total%75)+' 只获得 1 点')+'</small><div class="traits">'+rows+'</div><h3>作战专长　'+save.talents.filter(Boolean).length+'/4</h3><small>◆ 可与'+weapons[save.equip].name.split(' ')[0]+'联动　·　再次点选专长退还 1 点</small>'+talentButtons()+recipes(save.equip)+'</div>')
+}
+function gearPanel(){
  const rig=devices.map(([name,key,desc,sec],i)=>{
   const active=save.rig[i];
-  return btn('<span>'+name+'　<strong>'+key+'</strong><small>'+desc+' · '+sec+' 秒冷却</small></span><b>'+(active?'已安装':rigCost()?'40 零件':'免费安装')+'</b>','installRig('+i+')',active?'installed':'',active||save.cash<rigCost())
+  return btn('<span>'+name+'　<strong>'+key+'</strong><small>'+desc+' · '+Number((sec*(1-.04*save.perks[5])).toFixed(2))+' 秒冷却</small></span><b>'+(active?'已安装':rigCost()?'40 零件':'免费安装')+'</b>','installRig('+i+')',active?'installed':'',active||save.cash<rigCost())
  }).join('');
- return '<div class="avatar"><div class="row"><h3>人物训练</h3>'+btn('重置加点','respec()','',rank()===credits())+'<strong>可用 '+credits()+' 点</strong></div><div class="traits">'+rows+'</div><small>'+(rank()===23?'已达训练上限':'再清剿 '+(75-save.total%75)+' 只获得 1 点')+'</small><h3>作战专长　'+save.talents.filter(Boolean).length+'/3</h3>'+talentButtons()+'</div><div class="loadout"><h3>外出改装</h3><div class="rig">'+rig+'</div>'+buildSlots()+'</div>'
+ return '<div class="loadout"><small>'+weapons[save.equip].name+'　/　'+(traits.filter((_,i)=>save.talents[i]).map(t=>t[0]).join(' · ')||'暂无专长')+'</small><h3>外出改装</h3><div class="rig">'+rig+'</div>'+buildSlots()+'</div>'
 }
 function train(i){
  if(!credits()||save.perks[i]>=5)return;
- save.perks[i]++;tone(480,970,.26,.16,'triangle');campMenu()
+ save.perks[i]++;tone(480,970,.26,.16,'triangle');academy()
 }
 function installRig(i){
  const cost=rigCost();if(save.rig[i]||save.cash<cost)return;
@@ -46,14 +50,14 @@ function activate(i){
  if(i===0){
   const {x,z,v}=moveInput(),dx=v?x/v:0,dz=v?z/v:-1;
   jetX=cos(yaw)*dx+sin(yaw)*dz;jetZ=cos(yaw)*dz-sin(yaw)*dx;
-  jet=.28;if(save.talents[4]){primed=2;combo('喷射点火 · 下一击燃爆')}lockout=max(lockout,.25);tone(3400,130,.47,.57,'noise');tone(65,330,.25,.37,'triangle')
+  jet=.28;if(run.cards.dash)run.dash=true;if(save.talents[9])shield(run.cards.reloadJet?16:8);if(save.talents[4]){primed=2;combo('喷射点火 · 下一击燃爆')}lockout=max(lockout,.25);tone(3400,130,.47,.57,'noise');tone(65,330,.25,.37,'triangle')
  }else if(i===1){
   if(!grounded)return;
-  lift=12.8;grounded=false;tone(105,480,.28,.35,'triangle');tone(2500,340,.21,.28,'noise')
+  run.jump=true;lift=12.8;grounded=false;tone(105,480,.28,.35,'triangle');tone(2500,340,.21,.28,'noise')
  }else{
   loading=0;overdrive=5;extraTime=0;tone(290,920,.32,.25,'square');tone(620,1550,.19,.12,'square',.11)
  }
- timers[i]=devices[i][3]
+ timers[i]=devices[i][3]*(1-.04*save.perks[5])*(run.contract===3?.9:1)
 }
 function moveField(dt,x,z,v){
  for(let i=0;i<3;i++)timers[i]=max(0,timers[i]-dt);
@@ -61,11 +65,12 @@ function moveField(dt,x,z,v){
  const want=v>.08&&!aim&&(keys.ShiftLeft||keys.ShiftRight||hypot(joy.x,joy.z)>.84);
  running=!!want&&!winded&&grounded&&jet<=0;
  if(running){
-  rest=1;stamina=max(0,stamina-dt*33);
+  rest=1;const spent=boost>0&&run.cards.boost?0:min(stamina,dt*33);stamina-=spent;
+  if(run.cards.ghost&&(run.drain+=spent)>=30){run.drain-=30;shield(6)}
   if(!stamina){winded=true;tone(480,90,.52,.21,'noise')}
  }else{
   rest=max(0,rest-dt);
-  if(rest===0&&grounded)stamina=min(maxStamina(),stamina+dt*(v>.08?17:29));
+  if(rest===0&&grounded)stamina=min(maxStamina(),stamina+dt*(v>.08?17:29)*(1+.10*save.perks[4]));
   if(stamina>=.38*maxStamina()&&(!want||stamina>=.82*maxStamina()))winded=false
  }
  const speed=(aim?2.86:running?7:winded?3.12:3.88)*dt/max(1,v);
@@ -114,9 +119,9 @@ function renderTraces(dt){
  streak.count=0;
  for(let a of traces){
   const f=min(1,.29+a.t*8.2),p=a.a.clone().lerp(a.b,max(0,f-.45+a.t*.85)),b=a.a.clone().lerp(a.b,f);
-  const v=b.clone().sub(p),size=(a.k===1?.009:.016)*min(1,1.26-a.t*6);
+  const v=b.clone().sub(p),size=(a.k===1?.009:a.k===7||a.k===9?.065:a.k===5?.052:.016)*min(1,1.26-a.t*6);
   obj.position.lerpVectors(p,b,.5);obj.scale.set(size,size,v.length());obj.quaternion.setFromUnitVectors(V(0,0,1),v.normalize());obj.updateMatrix();
-  put(streak,obj.matrix,color(a.k===2?'#66eeff':a.k===1?'#ffa852':'#ffe080'));a.t+=dt
+  put(streak,obj.matrix,color(weaponColors[a.k]));a.t+=dt
  }
  traces=traces.filter(a=>a.t<.118);updateBatch(streak)
 }

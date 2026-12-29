@@ -93,3 +93,43 @@ button.go:hover:not(:disabled){color:#171519;background:#ffd267}nav .go:after{co
 .lit strong{color:#67ebca}
 @media(max-width:720px){.recipes{flex-direction:column}}
 @media(max-height:640px),(max-width:720px){.inner .panel>.row:first-child{position:sticky;top:0;z-index:1;background:#191f29;padding:.3em}}
+/* Armory, training and in-field choices */
+.tabs.guns{display:grid;grid-template-columns:repeat(5,1fr);margin:.7em 0}
+.guns button{justify-content:center;gap:.55em}
+.guns b{color:var(--gold);font-family:monospace}
+#content:is([data-screen=academy],[data-screen=draft],[data-screen=intel],[data-screen=paused]) .panel{display:block}
+#content[data-screen=academy] .panel{width:min(1100px,90vw);padding:1.2em;font-size:clamp(13px,1vw,17px)}
+.avatar .traits{grid-template-columns:repeat(4,1fr)}
+.avatar h3{margin:.8em 0;color:var(--gold)}
+.avatar button{display:flex;text-align:left;justify-content:space-between;white-space:normal;padding:.64em .76em;gap:.5em}
+.avatar small,[data-screen=paused] .strip small{display:block;margin:.32em 0;line-height:1.45}
+.avatar button:disabled{opacity:.75}
+.avatar button.installed{opacity:1;color:#72ffdc;border-color:#55cdb6;background:#133033}
+#content[data-screen=draft] .panel{width:min(890px,90vw);background:#111923f7}
+.choices{display:grid;grid-template-columns:repeat(3,1fr);gap:.8em;margin:1.3em 0}
+.choices button{position:relative;display:block;text-align:left;white-space:normal;align-content:start;min-height:11em;background:linear-gradient(135deg,#502a1b,#201e23 64%);border-top:4px solid var(--gold);padding:1.2em}
+.choices b{color:var(--gold);font-size:.88em;letter-spacing:.09em}
+.choices h3{font-size:1.52em;margin:.7em 0 .36em}
+.choices span{font-weight:500;line-height:1.6;color:#e1d7c8}
+.choices .evolved{border-top-color:#55edce;background:linear-gradient(140deg,#154644,#161f2a 70%)}
+.choices .evolved b{color:#72ffdc}
+.choices button:is(:hover,:focus-visible){outline:2px solid #ffda92;filter:brightness(1.3)}
+@media(max-width:850px){.avatar .traits{grid-template-columns:repeat(2,1fr)}}
+@media(max-width:600px){
+ .choices{grid-template-columns:1fr}
+ .choices button{min-height:0;padding:.85em}
+ .choices h3{display:inline;margin:0 .6em;font-size:1.22em}
+ .choices span{display:block;margin-top:.36em}
+ .tabs.guns button{gap:2px;letter-spacing:0;padding:.68em 0}
+ .avatar .traits button{padding:.65em .48em}
+ .avatar small{font-size:11px}
+ .slots{flex-wrap:wrap}
+ .slots>div{min-width:96px}
+}
+@media(max-height:480px) and (min-width:601px){
+ .choices{margin:.5em 0}
+ .choices button{min-height:8em;padding:.75em}
+ .choices h3{margin:.24em 0}
+}
+.avatar button.installed b{font-size:.82em;white-space:nowrap}
+.avatar .recipes{margin-top:.9em}

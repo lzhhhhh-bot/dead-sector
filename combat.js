@@ -1,26 +1,28 @@
 'use strict';
 const traits=[
- ['掠食','每 6 杀恢复 5 生命'],['落雷','落地震伤并麻痹近敌'],['绝境','每趟首次致命伤恢复 30% 生命，免伤 2 秒'],['回路','每击杀 5 只，所有主动技能冷却缩短 1 秒'],
+ ['掠食','每 6 杀恢复 3 生命，冷却 1.4 秒'],['落雷','落地震伤并麻痹近敌'],['绝境','每趟首次致命伤恢复 30% 生命，免伤 2 秒'],['回路','每击杀 5 只，所有主动技能冷却缩短 1 秒'],
  ['尾焰','喷射后 2 秒内首击引爆'],['续航','每次超载中爆头击杀延时 0.5 秒，上限延长 4 秒'],
- ['追风','近身击杀恢复 16 体力'],['复仇','受伤反震，3 秒内增伤 40%']
+ ['追风','近身击杀恢复 16 体力'],['复仇','受伤反震，3 秒内增伤 40%'],
+ ['压膛','满弹匣首发增伤 30%'],['偏转','动力喷射获得 8 护盾'],['快拔','切枪后 3 秒内首发增伤 40%'],['碎伤','硬直或减速目标增伤 25%'],
+ ['瞭望','12 米外增伤 20%'],['穿钉','对带钉目标增伤 25%'],['困兽','生命不超过 40% 时增伤 28%'],['拾荒','开箱获得 12 护盾，技能冷却缩短 3 秒']
 ];
 const kits=[
  [['折射弹','首个命中向另一敌人弹射 65% 伤害'],['追猎标记','连中同一敌人伤害递增'],['收割机','爆头击杀返还 3 发'],['猎首','连爆头每枪增伤 25%，至两倍'],['斩杀','贯穿后秒杀半血以下杂兵'],['脉冲弹','第 6、12…发命中时麻痹周围敌人']],
  [['震荡筒','推开近身尸群'],['焚爆弹','每枪首次击杀引发范围爆炸'],['收束喉','瞄准时弹丸集中'],['碎冰','击中麻痹或硬直目标伤害翻倍'],['短管','贴身击杀立刻补弹并重置枪机'],['雷霆','每 3 枪首击麻痹周围敌人']],
- [['锁脉','电击短暂麻痹普通敌人'],['裂变','首个目标额外分出两道电弧'],['电容器','每第 4 发命中引发电爆'],['导体','链中有麻痹目标时多跳 3 次'],['汲能','同一发每传导 3 次回复 2 生命'],['电灼','命中附加 3 秒持续灼伤']]
+ [['锁脉','电击短暂麻痹普通敌人'],['裂变','首个目标额外分出两道电弧'],['电容器','每第 4 发命中引发电爆'],['导体','链中有麻痹目标时多跳 3 次'],['汲能','传导 3 次回复 2 生命，冷却 0.75 秒'],['电灼','命中附加 3 秒持续灼伤']]
 ];
 let explodedPulse=false,primed=0,comboTime=0,comboText='',extraTime=0,focus=0,precision=0;
-const shots=[0,0,0,0],has=(k,i)=>save.kit[k][i]===2;
+const shots=Array(10).fill(0),has=(k,i)=>save.kit[k][i]===2;
 function combo(s){comboText=s;comboTime=1.15}
-function respec(){save.perks.fill(0);save.talents.fill(false);campMenu()}
-const fullTraits=()=>save.talents.filter(Boolean).length>=3;
+function respec(){save.perks.fill(0);save.talents.fill(false);academy()}
+const fullTraits=()=>save.talents.filter(Boolean).length>=4;
 let gas=[],shock=[],savedOnce=false,exploded=false,warning='',warningTime=0;
 function buyTrait(i){
- if(fullTraits()||save.talents[i]||credits()<1)return;
- save.talents[i]=true;forgeSound();campMenu()
+ if(!save.talents[i]&&(fullTraits()||credits()<1))return;
+ save.talents[i]=!save.talents[i];forgeSound();academy()
 }
 function talentButtons(){
- return '<div class="traits">'+traits.map(([name,desc],i)=>btn('<span>'+name+'<small>'+desc+'</small></span><b>'+(save.talents[i]?'✓':'＋')+'</b>','buyTrait('+i+')',save.talents[i]?'installed':'',save.talents[i]||fullTraits()||!credits())).join('')+'</div>'
+ return '<div class="traits">'+traits.map(([name,desc],i)=>btn('<span>'+name+(combos.some(([k,id,t])=>k===save.equip&&t===i)?' <strong>◆</strong>':'')+'<small>'+desc+'</small></span><b>'+(save.talents[i]?'撤回':'＋')+'</b>','buyTrait('+i+')',save.talents[i]?'installed':'',!save.talents[i]&&(fullTraits()||!credits()))).join('')+'</div>'
 }
 const slots=k=>save.kit[k].filter(x=>x===2).length;
 function kitButtons(k){
@@ -83,7 +85,7 @@ function weaponProc(e,head,damage,at,first){
    e.ground=altitude(e.x,e.z);e.stun=.22
   }
   if(b&&e.dead&&!exploded){exploded=true;radialHit(e.x,e.z,3.85,82)}
- }else if(c&&shots[2]%4===0)radialHit(e.x,e.z,4.25,98,true)
+ }else if(wep===2&&c&&shots[2]%4===0)radialHit(e.x,e.z,4.25,98,true)
 }
 function alertAttack(text){warning=text;warningTime=.74}
 function specialMove(e,d,dx,dz,sees,dt){
@@ -153,7 +155,9 @@ function warnings(part){
 function onKill(e,head){
  if(level>=HUB||health<=0)return;
  const p=save.talents;
- if(p[0]&&kills%6===0)health=min(maxHP(),health+5);
+ runKill(e,head);
+ if(wep===1&&hypot(px-e.x,pz-e.z)<5&&ready('shell',.6))shield(4);
+ if(p[0]&&kills%6===0&&ready('leech',1.4))heal(3);
  if(p[3]&&kills%5===0)timers=timers.map(t=>max(0,t-1));
  if(p[6]&&hypot(px-e.x,pz-e.z)<=4)stamina=min(maxStamina(),stamina+16);
  if(head&&wep===0&&overdrive>0&&linked(0)){ricochet(centerOf(e),e,3,stats(0).damage);combo("贯日 · 三重弹射")}
@@ -177,7 +181,7 @@ function shotBonus(e,head,j){
  return scale
 }
 function electrify(m){
- if(has(2,0)&&m.type!==4)m.stun=.36;
+ if(has(2,0)&&m.type!==4)m.stun=.27;
  if(has(2,5)){if(!m.burn||m.burn<=0)m.tick=.5;m.burn=3}
 }
 function discharge(e,at,origin,power){
@@ -190,10 +194,10 @@ function discharge(e,at,origin,power){
    if(dist<best&&shotDistance(source.x,source.y,source.z,m.x-source.x,m.ground+m.s*1.2-source.y,m.z-source.z,1)>=1){best=dist;dst=m}
   }
   if(!dst)break;
-  used.push(dst);electrify(dst);arc(source,dst,Math.ceil(power*.63));
+  used.push(dst);electrify(dst);arc(source,dst,Math.ceil(power*(n<1?.63:max(.31,.63-.075*n))));
   if(n>=0)source=centerOf(dst);
   if(has(2,3)&&dst.stun>0)jumps=stats(2).special+4;
-  if(has(2,4)&&(used.length-1)%3===0)health=min(maxHP(),health+2)
+  if(has(2,4)&&(used.length-1)%3===0&&ready("arcHeal",.75))heal(2)
  }
 }
 // Each pair changes an action rather than adding a permanent stat.

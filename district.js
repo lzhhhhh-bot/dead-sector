@@ -2,7 +2,9 @@
 const palettes=[
  {haze:0xbd6854,roof:'#240f26',sun:'#ff7143',sky:'#ffd682',light:0xff6a36,wall:'#625864',side:'#2b2c38',lamp:'#ffda89',id:'EAST   //   BLOCK'},
  {haze:0x963c22,roof:'#0d1019',sun:'#502425',sky:'#ff953a',light:0xff441c,wall:'#514446',side:'#331d24',lamp:'#ff7517',id:'KILN   //   CORE'},
- {haze:0x416881,roof:'#0a0b26',sun:'#334570',sky:'#79e5ec',light:0x00cdff,wall:'#3c475f',side:'#18203a',lamp:'#46efff',id:'RELAY   //   LAB'}
+ {haze:0x416881,roof:'#0a0b26',sun:'#334570',sky:'#79e5ec',light:0x00cdff,wall:'#3c475f',side:'#18203a',lamp:'#46efff',id:'RELAY   //   LAB'},
+ {haze:0x437e83,roof:'#0e2335',sun:'#356470',sky:'#ffdaa2',light:0xffae45,wall:'#405562',side:'#223449',lamp:'#ffd06a',id:'PIER   //   12'},
+ {haze:0x70586a,roof:'#130f23',sun:'#683f5a',sky:'#f6c9b2',light:0x97f5ff,wall:'#686070',side:'#372e44',lamp:'#b0f0ee',id:'TRIAGE'}
 ];
 let region,lamps=[],biome=0,skybox;
 const hemi=new T.HemisphereLight(0xffecd8,0x9e7b81,1.65),sun=place(scene,new T.DirectionalLight(0xffc78c,2.08),7,9,-4);
@@ -26,16 +28,31 @@ const fields=[
  blocks:[[-18,-8,8,11,5],[31,-38,11,15,5],[-19,-72,10,12,6],[16,-83,8,13,7],[-24,-119,13,10,6],[28,-111,10,11,4]],
  towers:[[3,-25,17],[-42,-42,16],[12,-49,23],[-37,-83,24],[40,-72,14],[3,-131,44]],
  crates:[[-10,-18,1],[8,-10,0],[-26,-31,2],[-9,-52,2],[32,-57,0],[-8,-88,1],[11,-106,0]],
- cars:[[-27,-44,0],[25,-73,1]],caches:[[29,-14],[-44,-67],[39,-89],[-35,-114]]}
+ cars:[[-27,-44,0],[25,-73,1]],caches:[[29,-14],[-44,-67],[39,-89],[-35,-114]]},
+ // Twin quays. The wide centre line can be crossed at all three crane gantries.
+ {points:[[33,-30,'货运吊桥'],[-34,-76,'集装箱站'],[23,-118,'十二号泊位']],
+ roads:[[[0,23],[0,-34],[7,-58],[7,-91],[-5,-114],[-5,-137]],[[36,20],[36,-126]],[[-33,21],[-33,-126]],[[-50,-29],[50,-29]],[[-50,-74],[50,-74]],[[-50,-118],[50,-118]]],
+ blocks:[[-20,-6,11,19,7],[-46,-48,9,21,10],[-16,-94,16,17,8],[18,-130,11,8,5]],
+ crates:[[12,-9,1],[19,-9,0],[21,-21,2],[-18,-23,2],[-43,-15,1],[-11,-42,0],[-18,-42,1],[-20,-54,2],[-9,-62,1],[24,-45,2],[26,-63,0],[19,-63,1],[45,-51,0],[-19,-81,0],[-39,-89,1],[19,-86,1],[26,-86,0],[22,-101,2],[-43,-104,2],[10,-112,0],[-33,-128,1]],
+ cars:[[-9,-18,1],[14,-35,0],[34,-84,1],[-29,-98,0]],caches:[[-33,-15],[7,-53],[42,-107],[-29,-115]]},
+ // Two tent courts split by a central emergency ward, with perimeter escape lanes.
+ {points:[[-22,-36,'临时分诊'],[20,-75,'负压急救站'],[-4,-115,'撤离停机坪']],
+ roads:[[[0,22],[0,-8],[-21,-23],[-21,-78],[-40,-101],[-40,-133]],[[0,-8],[20,-23],[20,-81],[-4,-115],[-4,-139]],[[-53,-36],[54,-36]],[[-53,-76],[54,-76]],[[40,-10],[40,-115],[-44,-115]],[[-41,17],[-41,-70]]],
+ blocks:[[-21,6,16,15,11],[23,7,14,14,8],[-48,-21,8,14,14],[48,-50,8,14,13],[0,-55,22,23,18],[-48,-83,8,22,13],[-20,-128,17,8,12],[26,-128,19,8,15]],
+ tents:[[-29,-20,10,11],[0,-21,14,13],[30,-21,11,13],[-32,-49,10,11],[-32,-64,10,11],[30,-51,11,14],[31,-66,10,8],[-7,-87,11,10],[10,-88,10,11],[26,-101,11,13],[-20,-105,10,9]],
+ crates:[[11,-12,2],[-11,-30,1],[-14,-40,2],[31,-35,2],[15,-59,0],[7,-71,2],[-25,-85,0],[32,-90,2],[13,-109,2]],
+ cars:[[-9,-9,1],[14,-32,1],[-13,-70,0],[-46,-65,0],[-18,-92,1],[33,-110,0]],caches:[[39,-23],[-39,-58],[36,-85],[-40,-121]]}
 ];
 let solids=[],supply=[],field;
 const ramp=(t,a,b)=>{let q=clamp((t-a)/(b-a),0,1);return q*q*(3-2*q)};
 function altitude(x,z){
- if(biome===3)return 0;
+ if(biome===5)return 0;
  const t=-z;
  const ridge=5.5*(1-ramp(t,0,22));
  if(biome===0)return ridge+4.1*ramp(x,1,23)*ramp(t,35,58)+3.4*ramp(t,83,105);
  if(biome===1)return ridge+5.7*ramp(-x,4,29)*ramp(t,26,63)+3.8*ramp(t,86,111)-2.9*ramp(x,7,30)*ramp(t,37,64)*(1-ramp(t,81,98));
+ if(biome===3)return 1.25+3.15*(1-ramp(t,0,24))+2.8*ramp(-x,6,31)+2.4*ramp(t,80,109);
+ if(biome===4)return 1.5+3.2*ramp(t,28,47)+3.4*ramp(t,79,103)+1.8*ramp(x,3,25)*(1-ramp(t,72,100));
  return ridge+6*ramp(-x,3,28)+6.5*ramp(t,32,58)+9*ramp(t,78,112)+1.3*sin(x*.12+t*.065)+.75*cos(t*.21)
 }
 const limits={west:-54,east:54,north:-135,south:21};
@@ -87,6 +104,16 @@ function flood(){
   const j=cell(x,z);
   if(!navWalls[j]&&barrier(px,-10,pz,x-px,0,z-pz,1,.21)>=1){navCost[j]=0;fifo[count++]=j}
  }
+ // A player on a crate is inside its footprint at ground level. Route the
+ // crowd to the first walkable perimeter instead of dropping the whole field.
+ for(let r=1;!count&&r<=6;r++){
+  for(let dz=-r;dz<=r;dz++)for(let dx=-r;dx<=r;dx++){
+   const x=Math.round(px)+dx,z=Math.round(pz)+dz;
+   if(max(abs(dx),abs(dz))!==r||x< -54||x>54||z< -135||z>21)continue;
+   const j=cell(x,z);
+   if(!navWalls[j]){navCost[j]=0;fifo[count++]=j}
+  }
+ }
  function visit(j,v){if(!navWalls[j]&&navCost[j]>v){navCost[j]=v;fifo[count++]=j}}
  for(let i=0;i<count;i++){
   const j=fifo[i],n=navCost[j]+1;
@@ -112,7 +139,7 @@ function follow(e,dx,dz,d,v){
 
 function surface(k){
  const c=canvas(1536,2048);
- const bg=['#534449','#493636','#8899ac'][k],sand=['#594c4c','#734737','#bfcbce'][k];
+ const bg=['#534449','#493636','#8899ac','#4e6567','#4b434b'][k],sand=['#594c4c','#734737','#bfcbce','#7c9694','#827878'][k];
  c.fillStyle=bg;c.fillRect(0,0,1536,2048);
  c.save();c.scale(9.6,9.6);c.translate(80,162.6667);
  for(let i=0;i<10000;i++){
@@ -123,12 +150,46 @@ function surface(k){
   c.strokeStyle=t;c.lineJoin='round';c.lineWidth=w;c.setLineDash(dash);
   c.beginPath();for(const [x,z] of points)c.lineTo(x,z);c.stroke()
  }
- for(const road of field.roads)stripe(road,15.5,'#1c182186');
+ const lane=k===4?8.5:12;
+ const asphalt=['#3c3941','#3c3941','#3c475a','#314957','#483f4c'][k];
+ for(const road of field.roads)stripe(road,lane+3.5,'#1c182186');
  for(const road of field.roads){
-  stripe(road,14.3,k===2?'#495468':'#49434a');stripe(road,12.4,k===2?'#9397a1':'#76686b');
-  stripe(road,12,k===2?'#3c475a':'#3c3941');stripe(road,.28,k===2?'#a0c9cd':'#b98c4f',[3.2,2.3])
+  stripe(road,lane+2.3,k===2?'#495468':'#49434a');stripe(road,lane+.4,k===2?'#9397a1':'#76686b');
+  stripe(road,lane,asphalt);stripe(road,.28,k===2?'#a0c9cd':k===4?'#cbccc2':'#b98c4f',[3.2,2.3])
  }
  c.setLineDash([]);
+ if(k===3){
+  // Shallow tidal water over the low basin. Leave markings visible beneath it.
+  for(let j=0;j<195;j++){
+   const z=-76+j*.24,x=-4+sin(z*.54)*2+sin(z*.15)*5,w=57-x;
+   c.fillStyle='#20899585';c.fillRect(x,z,w,.27);
+   for(let n=0;n<6;n++){
+    c.fillStyle=n%3?'#9fefe844':'#10354277';
+    c.fillRect(x+range(0,w-5),z,range(.35,4.6),.13)
+   }
+  }
+  for(let x of [-35.8,-30.2,33.2,38.8]){
+   stripe([[x,21],[x,-136]],.63,'#192c34');stripe([[x,21],[x,-136]],.22,'#a6b6b2')
+  }
+  for(let x of [-51,51])for(let z=-135;z<22;z+=2.3)stripe([[x,z],[x+2,z+.94]],1.2,'#e39939');
+  for(let i=0;i<85;i++){
+   const x=range(-50,50),z=range(-135,19);
+   c.fillStyle='#73b8bb40';
+   for(let r=0;r<8;r++)c.fillRect(x+range(-2,1),z+range(-1,1),range(1,5),range(.09,.8))
+  }
+ }
+ if(k===4){
+  c.fillStyle='#cbc4ab';
+  for(let z of [-10,-36,-75])for(let x of [-20,20])for(let j=-3;j<=3;j++)c.fillRect(x+j-.25,z+4,.55,2);
+  c.beginPath();c.arc(-4,-115,8.8,0,TAU);c.lineWidth=.48;c.strokeStyle='#df9d57';c.stroke();
+  for(let x of [-7,-2])c.fillRect(x,-119,1.05,8);
+  c.fillRect(-6,-115.5,4,1);
+  for(let i=0;i<80;i++){
+   const x=range(-45,45),z=range(-129,16);
+   c.fillStyle='#501323aa';
+   for(let r=0;r<18;r++)c.fillRect(x+range(-.4,.4),z+range(-.8,.8),range(.07,.48),range(.08,.54))
+  }
+ }
  for(let q of solids){
   const {x,z,w,d,h}=q,hx=min(h-altitude(x,z),12)*.68;
   c.fillStyle='#0a081863';c.beginPath();
@@ -154,7 +215,7 @@ function surface(k){
  const g=new T.PlaneGeometry(160,2048/9.6,160,214);g.rotateX(-PI/2);
  const a=g.attributes.position;
  for(let i=0;i<a.count;i++){
-  const x=a.getX(i),z=a.getZ(i)-56;a.setZ(i,z);a.setY(i,altitude(x,z))
+  const x=a.getX(i),z=a.getZ(i)-56;a.setZ(i,z);a.setY(i,k===3&&(x>55||z< -136)?-1.4:altitude(x,z))
  }
  g.computeVertexNormals();const map=tex(c);map.anisotropy=4;
  place(region,new T.Mesh(g,new T.MeshBasicMaterial({map})),0,0,0)
@@ -178,7 +239,7 @@ function sky(k){
 function sign(label,sub,w,h,x,y,z,ry=0){
  const c=canvas(512,128);
  c.fillStyle='#181922';c.fillRect(0,0,512,128);c.strokeStyle='#b37546';c.lineWidth=6;c.strokeRect(4,4,504,120);
- c.fillStyle=palettes[biome%3].lamp;c.font='900 69px Arial';c.textAlign='center';c.fillText(label,256,74,464);
+ c.fillStyle=(palettes[biome]||palettes[0]).lamp;c.font='900 69px Arial';c.textAlign='center';c.fillText(label,256,74,464);
  c.fillStyle='#c7ad96';c.font='bold 26px monospace';c.fillText(sub,256,110);
  const a=sheet(region,new T.MeshBasicMaterial({map:tex(c)}),x,y,z,w,h);a.rotation.y=ry;return a
 }
@@ -191,8 +252,8 @@ function buildMap(k){
  }
  region=group(scene);lamps=[];solids=[];supply=[];biome=k;field=fields[k];
  const b=new Sculpt(),l=new Batch(),p=palettes[k],iron='#242630',trim='#65636b',line='#ada092',rust='#a44227',hazard='#ffa63a',black='#14121d';
- scene.fog=new T.FogExp2(p.haze,[.016,.018,.014][k]);
- sun.color.set(k===2?0xbce0ff:0xffd59d);hemi.color.set(k===2?0xbadaff:0xffebdc);hemi.intensity=1.6;
+ scene.fog=new T.FogExp2(p.haze,[.016,.018,.014,.012,.017][k]);
+ sun.color.set([0xffd59d,0xffd59d,0xbce0ff,0xffe8c2,0xffd1bc][k]);hemi.color.set([0xffebdc,0xffebdc,0xbadaff,0xbadfe7,0xe1ccf9][k]);hemi.intensity=1.6;
  sky(k);
  function building(x,z,w,d,h){
   const base=altitude(x,z),y=base+h,m=pick([p.wall,p.side,'#594b4d','#484554']),front=z+d/2;
@@ -230,20 +291,31 @@ function buildMap(k){
  }
  function vehicle(x,z,turn){
   const y=altitude(x,z),w=turn?2.1:4.9,d=turn?4.9:2.1;
-  solid(x,z,w,d,y+1.76);
+  const ambulance=k===4&&(x===-9||x===-13||x===-18);
+  solid(x,z,w,d,y+(ambulance?2.4:1.76));
   const panel=(a,h,c,u,v,t,col,litUp=false)=>(litUp?l:b).box(x+(turn?c:a),y+h,z+(turn?a:c),turn?t:u,v,turn?u:t,col);
-  panel(0,.67,0,4.9,.9,2.05,maroon);
+  panel(0,.67,0,4.9,.9,2.05,ambulance?'#cecbc0':maroon);
   panel(0,.41,0,5,.29,2.11,iron);panel(-.3,1.34,0,2.82,.72,1.95,black);
   panel(-.32,1.76,0,2.96,.18,2.08,trim);
   for(let s of [-1,1]){
    for(let a of [-1.5,-.35,1])panel(a,1.36,s,.12,.78,.11,trim);
-   panel(0,.87,s*1.034,4.6,.17,.08,hazard);
+   panel(0,.87,s*1.034,4.6,.17,.08,ambulance?'#c02837':hazard);
    for(let a of [-1.58,1.58]){
     panel(a,.36,s*1.04,.75,.81,.2,black);panel(a,.37,s*1.16,.39,.43,.04,trim)
    }
    panel(2.45,.91,s*.66,.061,.21,.49,'#ffd97b',true)
   }
-  flare(x+(turn?0:1.78),y+1.08,z+(turn?1.78:0))
+  if(ambulance){
+   panel(-1.02,1.73,0,2.89,1.35,2.1,'#d8d5c1');
+   for(let s of [-1,1]){
+    for(const [a,h] of [[.95,.3],[.3,.95]]){
+     panel(-1.11,1.74,s*1.057,a,h,.05,'#f32941',true);
+     panel(-2.49,1.74,s*.53,.06,h*.82,a*.82,'#e63747',true)
+    }
+    panel(.74,1.94,s*.51,.38,.23,.71,s<0?'#41cdff':'#fd2739',true);
+    panel(-2.5,.78,s*.89,.05,.37,.18,'#f63239',true)
+   }
+  }else flare(x+(turn?0:1.78),y+1.08,z+(turn?1.78:0))
  }
  for(const a of field.cars)vehicle(...a);
  function container(x,z,index){
@@ -310,9 +382,156 @@ function buildMap(k){
   }
  }
 
+ if(k===3){
+  const paint='#bf5426',night='#263a4b',sea='#164954';
+  // Broken quayside. The sea, hulls and cargo stay outside the walkable pier.
+  b.box(74,-.38,-65,38,.7,191,sea).box(0,-.38,-153,112,.7,33,sea);
+  for(let i=0;i<430;i++){
+   const x=range(56,87),z=range(-135,18);
+   l.box(x,.015,z,range(.09,.29),.018,range(.45,3.4),pick(['#4a8a92','#327184','#7d9b96']))
+  }
+  for(let [x,z] of [[68,-21],[69,-104]]){
+   const hull=(y,h,w,d,t)=>b.box(x,y,z,w,h,d,t);
+   hull(.56,2.4,16,67,rust);hull(4.1,5.3,16.7,67,night);hull(6.9,.49,17,67,line);
+   b.box(x,9,z+21,15,4.3,15,line).box(x,13,z+21,11,6,11,'#c6ad86')
+    .box(x,15,z+21,15,1,13,iron).box(x,16,z+21,13,1.2,12,line);
+   for(let j=-3;j<=3;j++)l.box(x-7.62,15,z+21+1.6*j,.08,.66,1.18,p.lamp);
+   b.box(x,19,z+21,.35,7,.35,iron).box(x,20,z+21,4,.12,.2,iron);
+   l.box(x,22.7,z+21,.42,.51,.42,'#ff301c');
+   for(let j=-4;j<=4;j++){
+    const tier=1+abs(j)%3;
+    for(let i=0;i<tier;i++){
+     const c=['#286477','#974036','#835933','#24344a'][(j+4+i)%4];
+     b.box(x,8.7+3*i,z-8+j*5.2,14.6,2.96,5,c);
+     for(let n=0;n<9;n++)b.box(x-7.34,8.7+3*i,z-10.11+j*5.2+n*.52,.17,2.92,.14,night)
+    }
+   }
+   for(let j=-12;j<=12;j++)l.box(x-8.4,5.1,z+j*2.5,.08,.4,.8,p.lamp)
+  }
+  // Five-part lattice truss on two posts with a hanging hoist; clear underneath.
+  function gantry(x,z,y){
+   for(let s of [-1,1]){
+    const a=x+s*13.5;
+    solid(a,z,2.3,3.3,y+1.8);
+    b.box(a,y*.5-1,z,1.76,y+2,2.66,paint);
+    for(let d of [-1,1]){
+     b.box(a+d*.95,y*.5,z, .21,y,3.28,iron);
+     b.beam(a,y-6,z,a-d*4,y,z,.58,paint)
+    }
+    for(let i=0;i<4;i++)l.box(a,altitude(a,z)+.5+i*.48,z+1.39,1.46,.21,.11,hazard,s*.18);
+    glow(region,a,y+2,z,2,0xff4220);
+    l.box(a,y+2,z,.28,.41,.28,'#fa2b15')
+   }
+   for(let d of [-1,1]){
+    b.box(x,y,z+d,33,.46,.46,paint).box(x,y+2,z+d,33,.45,.44,paint);
+    for(let j=-8;j<8;j++)b.beam(x+j*2,y,z+d,x+j*2+2,y+2,z+d,.29,paint)
+   }
+   b.box(x+9,y-1.4,z,3.2,2.9,3.7,night);
+   l.box(x+9,y-1,z+1.9,2.7,.78,.08,p.lamp);
+   for(let j of [-1,1])b.box(x-5+j*.49,y-2.8,z,.08,5.5,.1,iron);
+   b.box(x-5,y-5.5,z,1.64,.82,.87,hazard);
+   b.path(iron,[[x-5,y-5.7,z,.13],[x-5,y-6.5,z,.17],[x-4.64,y-6.81,z,.14],[x-4.27,y-6.58,z,.11],[x-4.24,y-6.39,z,.07]]);
+   sign('PIER  12','OVERHEAD    LOAD',6.1,1.54,x,y+1,z+1.38)
+  }
+  gantry(0,-24,14);gantry(26,-73,15);gantry(-23,-108,19);
+  for(let z of [-12,-61,-93,-128]){
+   const x=49;
+   solid(x,z,3,3,21);
+   b.box(x,9,z,3,25,3,iron).box(x,18,z,5,4,4,paint).box(x,26,z,.58,15,.76,paint);
+   l.box(x,18,z+2.04,4.7,1.17,.12,p.lamp);
+   b.beam(x,33,z,x+17,19,z,.14,iron).beam(x,33,z,x-6,19,z,.14,iron);
+   for(let s of [-1,1]){
+    b.box(x+6,19+s*.75,z,27,.32,.59,paint);
+    for(let j=0;j<17;j++)b.beam(x-7+j*1.52,18.29,z,x-6+j*1.52,19.7,z,.19,paint)
+   }
+   b.beam(x+17,19,z,x+17,14,z,.08,black);
+   l.box(x,33.55,z,.36,.41,.38,'#ff5524')
+  }
+  // Clearance at the central supply point takes precedence over random piles.
+  for(let [center,z,h] of [[-18,-42,2],[19,-9,1],[19,-63,2],[26,-86,1],[-39,-89,2]]){
+   const y=altitude(center,z)+2.7;
+   for(let i=0;i<h;i++){
+    b.box(center,y+1.37+i*2.75,z,6.44,2.71,2.65,i?night:paint);
+    for(let j=-3;j<=3;j++)b.box(center+j*.92,y+1.37+i*2.75,z,.1,2.71,2.72,iron)
+   }
+   solids.find(q=>q.x===center&&q.z===z).h=y+h*2.75
+  }
+ }
+ if(k===4){
+  const tarp='#77867a',chalk='#cfcdad',signal='#ef3842',blue='#66f5ff';
+  function clinic(x,y,z,r){
+   l.box(x,y,z,r,r*.31,.08,signal).box(x,y,z,r*.31,r,.08,signal)
+  }
+  // Emergency parking canopies and the inpatient wing's illuminated cross.
+  for(let [x,z,w,d,h] of field.blocks){
+   const y=altitude(x,z),front=z+d/2;
+   b.box(x,y+h+1.57,front-.6,3.14,3.14,.55,iron);
+   clinic(x,y+h+1.57,front-.29,2.65);
+   for(let s of [-1,1])b.box(x+s*1.07,y+h+.36,front-.6,.34,1.68,.34,iron);
+   if(x===0){
+    sign('EMERGENCY','WARD   04    //    LOCKDOWN',10,2.5,x,y+5,front+.45);
+    for(let s of [-1,1]){
+     b.box(x+s*8.8,y+8.6,front+.25,2.22,17.51,.52,iron);
+     l.box(x+s*8.8,y+8.6,front+.56,.22,17.44,.11,blue);
+     clinic(x+s*5.7,y+10.6,front+.44,2.9)
+    }
+    for(let i=-1;i<=1;i++)l.box(i*4.5,y+3,front+.42,3.71,.18,.12,blue);
+    glow(region,x,y+h+1.65,front,7,0xff2244,.59)
+   }
+  }
+  for(let [index,[x,z,w,d]] of field.tents.entries()){
+   const y=altitude(x,z),eave=y+2.64,col=index%3===0?chalk:tarp;
+   solid(x,z,w,d,y+4.73);
+   b.box(x,y+.61,z,w,4,d,col).box(x,y+.3,z,w+.12,.52,d+.1,iron);
+   const incline=Math.atan2(2.1,w*.5);
+   for(let s of [-1,1]){
+    const front=z+s*d*.5;
+    b.box(x+s*w*.25,eave+1,z,hypot(w*.5,2.1)+.17,.19,d+.08,col,-s*incline);
+    for(let n=0;n<=5;n++){
+     const f=z+d*(n/5-.5);
+     b.box(x+s*w*.5,y+.66,f,.15,4,.15,iron)
+      .beam(x,eave+2.12,f,x+s*w*.5,eave,f,.15,iron)
+    }
+    b.box(x,y+1.21,front,3.34,2.55,.12,iron);
+    for(let j of [-1,1]){
+     l.box(x,y+1.17,front+s*.24,3.08,.12,.04,'#f9b144',j*.38);
+     b.box(x+j*1.21,y+1.19,front+s*.11,.88,2.35,.12,'#9eab8d',j*.08)
+      .box(x+j*2.3,y+1.57,front+s*.12,1.03,.88,.18,'#354753');
+     l.box(x+j*2.3,y+1.57,front+s*.22,.83,.6,.05,index%2?p.lamp:'#fc9570');
+     const a=[x,eave+2.03,front],c=[x+w*.5*j,eave-.05,front],v=[x,eave-.05,front];
+     if(s*j===1)b.tri(a,v,c,col);else b.tri(a,c,v,col)
+    }
+    clinic(x,y+3.3,front+s*.15,1.22);
+    l.box(x,y+2.61,front+s*.18,3.1,.14,.09,index%2?blue:hazard);
+    for(let n=-1;n<=1;n++)b.box(x+s*w*.5,y+1.5,z+d*.24*n,.15,.88,1.63,iron);
+   }
+   b.box(x,eave+2.11,z,.17,.14,d+.31,iron)
+  }
+  // Blood-red canvas quarantine gates frame open routes into the two courts.
+  for(let [x,z] of [[0,-6],[-21,-58],[20,-44],[-5,-99]]){
+   const y=altitude(x,z)+5.75;
+   for(let s of [-1,1]){
+    const a=x+s*5.8;
+    solid(a,z,.54,.86,y);
+    b.box(a,y-4,z,.54,8,.86,iron);
+    for(let i=0;i<5;i++)l.box(a,y-i*.75,z+.44,.48,.22,.065,hazard,.25*s);
+    l.box(a,y+.92,z,.38,.53,.38,signal);glow(region,a,y+.92,z,3.51,0xff2642)
+   }
+   b.box(x,y,z,12.5,1.18,.86,'#922b36');
+   sign('QUARANTINE','RESTRICTED    ACCESS',6.8,1.68,x,y,z+.55);
+   clinic(x-4.48,y,z+.5,1);clinic(x+4.48,y,z+.5,1)
+  }
+  for(let j=0;j<12;j++){
+   const a=j*TAU/12;
+   const x=-4+cos(a)*8.75,z=-115+sin(a)*8.75;
+   l.box(x,altitude(x,z)+.064,z,.34,.16,.34,blue)
+  }
+ }
+
  // Outlying silhouettes and a low, visible edge overlooking the surrounding district.
  for(let j=0;j<115;j++){
   const s=j%2?1:-1,x=j<80?s*range(62,88):range(-66,66),z=j<80?range(-142,34):s<0?-range(146,168):range(32,47);
+  if(k===3&&(x>54||z< -135))continue;
   const y=altitude(x,z),h=range(7,34);
   if(k===2){
    b.form(pick(['#394562','#485577','#697c8a']),[[y-6,18,16,x,z],[y+h*.53,10,9,x+3,z],[y+h,1,1,x-1,z]],6)
@@ -380,7 +599,7 @@ function buildMap(k){
  b.make(region);l.make(region,0,0,0,lit);
  surface(k);initField()
 }
-const depots=[[-6.3,8.94,'老罗 · 改枪'],[2.52,4.2,'阿隼 · 外出'],[9.8,9,'老梁 · 首领档案'],[-10,13.2,'阿棠 · 医务'],[10,13.2,'孟叔 · 回收'],[-2.74,4.1,'小严 · 通讯']];
+const depots=[[-6.3,8.94,'老罗 · 改枪'],[2.52,4.2,'阿隼 · 外出'],[9.8,9,'老梁 · 首领档案'],[-10,13.2,'阿棠 · 医务'],[10,13.2,'孟叔 · 回收'],[-2.74,4.1,'小严 · 通讯'],[4.9,12.5,'秦教官 · 训练']];
 let built='';
 const campState=()=>[save.med,save.scrap,save.radio].join(',');
 
@@ -391,7 +610,7 @@ function buildCamp(){
    if(a.isMesh&&![mat,lit,shade,warm].includes(a.material)){a.material.map?.dispose();a.material.dispose()}
   });scene.remove(region)
  }
- biome=3;region=group(scene);lamps=[];solids=[];supply=[];
+ biome=5;region=group(scene);lamps=[];solids=[];supply=[];
  scene.fog=new T.FogExp2(0xb85341,.015);
  hemi.color.set(0xffebdc);hemi.intensity=1.58;sun.color.set(0xffd599);sky(0);
  field={roads:[[[0,28],[0,-154]],[[-70,-39],[70,-39]]],cars:[]};

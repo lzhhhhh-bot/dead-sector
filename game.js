@@ -1,10 +1,12 @@
 'use strict';
-const bossNames=['封锁者','炉心屠夫','回声母体'];
-const stageNames=['焚城大道','六号熔炉','回声天塔'];
+const stageNames=['焚城大道','六号熔炉','回声天塔','洪水港区','隔离医院'];
+const routes=[0,3,1,4,2],difficulty=(k=level)=>routes.indexOf(k);
+const durations=[180,240,300,210,270];
 const weapons=[
  {name:'裂齿 · 自动步枪',price:0,damage:32,period:.104,mag:36,load:1.25,pellets:1,ability:'钨芯穿甲',desc:'弹头贯穿尸群，每级多穿一只'},
- {name:'丧钟 · 泵动霰弹',price:85,damage:30,period:.64,mag:8,load:1.71,pellets:9,ability:'碎骨铅弹',desc:'每级多出两枚弹丸，扇面清场'},
- {name:'雷铳 · 电弧机炮',price:210,damage:65,period:.245,mag:24,load:1.48,pellets:1,ability:'连锁放电',desc:'每级多跳一只，越密集越有效'}
+ {name:'丧钟 · 泵动霰弹',price:85,damage:30,period:.64,mag:8,load:1.71,pellets:9,ability:'碎骨铅弹',desc:'每级多两枚弹丸，5 米内击杀加 4 护盾，冷却 0.6 秒'},
+ {name:'雷铳 · 电弧机炮',price:210,damage:65,period:.245,mag:24,load:1.48,pellets:1,ability:'连锁放电',desc:'每级多跳一只，越密集越有效'},
+ ...arsenal
 ];
 const modNames=['膛压强化','高速枪机','扩容供弹','核心'],costs=[14,18,12,35],maxMods=[8,6,6,4],key='deadsector-v1';
 let save={presets:[null,null,null],perks:[0,0,0,0],talents:Array(8).fill(false),rig:[false,false,false],kit:weapons.map(()=>Array(6).fill(0)),med:0,scrap:0,radio:0,trips:[0,0,0],stock:0,cash:0,equip:0,unlocked:[true,false,false],mods:weapons.map(()=>[0,0,0,0]),total:0,mute:false};
@@ -15,6 +17,16 @@ const towers=save.sentry||0,refund=invested(save.fort||0)+invested(save.mount||0
 save.stock+=refund;
 let refundNotice=refund>0;
 for(const k of ['sentry','fort','mount','belt','wall','timer','alert','underAttack','attacks','frags','defended'])delete save[k];
+// Grow the existing save and each preset without losing ownership or socket choices.
+function expandBuild(p,owned=false){
+ p.perks=upgrades.map((_,i)=>p.perks?.[i]||0);
+ p.talents=traits.map((_,i)=>!!p.talents?.[i]);
+ p.kit=weapons.map((_,k)=>kits[k].map((v,j)=>p.kit?.[k]?.[j]??(owned?0:false)))
+}
+expandBuild(save,true);for(const p of save.presets)if(p)expandBuild(p);
+save.trips=stageNames.map((_,k)=>save.trips[k]||0);
+save.mods=weapons.map((_,k)=>save.mods[k]||[0,0,0,0]);
+save.unlocked=weapons.map((_,k)=>k===0||!!save.unlocked[k]);
 const svg=d=>'<svg viewBox="0 0 24 24"><path d="'+d+'"/></svg>',scrap=svg('M3 8 12 3l9 5v9l-9 5-9-5zM8 10h8v5H8z'),images=[
  svg('M4 4v16l12-8zM15 5l6 7-6 7'),svg('M3 19 13 9a6 6 0 0 1 7-7l-4 5 2 2 4-4a6 6 0 0 1-7 7L6 22zM3 3l4 1 3 4-2 2-4-3zM13 16l6 6 3-3-6-6'),svg('M3 4h6l2 3h10v14H3zM7 12h10M7 16h7')
 ];
@@ -61,16 +73,16 @@ const btn=(text,fn,cls='',off=false)=>'<button class="'+cls+'" onclick="'+fn+'" 
 const nav=(a,b,c)=>'<nav>'+a+b+c+'</nav>';
 function show(m,body,small=false){
  const scroll=mode===m?content.scrollTop:0;content.dataset.screen=m;
- mode=m;menu.hidden=false;menu.className=m==='home'?'':(m==='paused'||m==='lost'||m==='won'?'inner overlay':'inner');content.className=m==='home'?'home':'';
+ mode=m;menu.hidden=false;menu.className=m==='home'?'':(m==='paused'||m==='draft'||m==='lost'||m==='won'?'inner overlay':'inner');content.className=m==='home'?'home':'';
  content.innerHTML=m==='home'?body:'<div class="panel '+(small?'small':'')+'">'+body+'</div>';
  content.scrollTop=scroll;$('touch').hidden=$('play').hidden=true;
  ctx.clearRect(0,0,width,height);resetControls();if(document.pointerLockElement){pointing=false;document.exitPointerLock()}persist()
 }
 
-const HUB=4;
+const HUB=5;
 let haul=0,closest=-1;
 const evacTime=()=>4-save.radio*.5;
-const risk=['低危','高危','极危'];
+const risk=['低危','高危','极危','警戒','险境'];
 const works=[
  ['med','医务站','阿棠','每级生命上限 +20，每箱额外恢复 5 点生命','咬伤先给我瞧瞧，别拿袖子一裹就出门。'],
  ['scrap','回收站','孟叔','每级每箱多得 1 物资，每击杀 25 只再得 1 物资','看见铜线捎两卷回来，我有用。'],
@@ -91,66 +103,61 @@ function forgeSound(){
  for(let i=0;i<3;i++){tone(2200,470,.13,.22,'noise',i*.105);tone(510+i*220,380+i*230,.23,.15,'triangle',i*.105)}
 }
 function maxHP(){return 100+20*save.med+10*save.perks[0]}
-// Use the best owned weapon's sustained DPS. Only a fraction of the upgrade feeds back into threat.
-function firepower(){
- let best=0;
- for(let i=0;i<3;i++)if(save.unlocked[i]){
-  const w=stats(i),rate=w.mag/(w.period*w.mag+w.load);
-  const efficiency=[1+.15*w.special,w.pellets*.68,1+.34*(w.special+1)][i];
-  best=max(best,w.damage*rate*efficiency)
- }
- return Math.log2(max(1,best/230))
+// Tune to the equipped weapon. The history bonus saturates, including migrated saves.
+function firepower(k){
+ const w=stats(k);
+ return Math.log2(max(1,w.damage*w.mag/(w.period*w.mag+w.load)*[1+.15*w.special,w.pellets*.56,1+.31*(w.special+1),1.25,1.35,1.38,1.17,1.8,1.08,1.84][k]/248))
 }
 function threat(){
- const history=save.trips[level];
- pressure=firepower();cyclePower=Math.log2(1+history*.28);
- return Math.round([150,202,254][level]*(1+.105*pressure+.13*cyclePower)+history*6)
+ pressure=firepower(run.primary);
+ cyclePower=min(3.5,Math.log2(1+save.trips[level]*.21));
+ return Math.round([120,158,197,234,272][difficulty()]*(1+.083*pressure+.077*cyclePower+.048*min(8,round)))
 }
 function home(){
  show('home','<div class="title"><h1>尸潮<span>禁区</span></h1><div class="en">DEAD SECTOR<i class="stripes"></i></div>'+nav(
- btn(images[0]+'进入基地','start(4)','go'),btn(images[1]+'基地管理','start(4,true)'),btn(images[2]+'生存手册','records()'))+'</div>')
+ btn(images[0]+'进入基地','start(HUB)','go'),btn(images[1]+'基地管理','start(HUB,true)'),btn(images[2]+'生存手册','records()'))+'</div>')
 }
 function records(){
- show('records','<div class="row"><h2>生存手册</h2>'+btn('返回','home()')+'</div><div class="strip">外出与撤离</div><p>每趟限时 3 / 4 / 5 分钟。每箱只能开一次。最后 60 秒，回出发地蓝圈按 E 或点「呼叫撤离」，留在圈内 '+evacTime()+' 秒。离圈要重新呼叫。击杀首领不是撤离条件。</p><div class="strip">零件与物资</div><p>右上角显示成功撤离能带回的零件和上限。击杀、开箱积累回收零件，成功撤离另有奖励。阵亡只带回回收零件的 20%，向下取整。主动放弃或超时，本趟收入全部丢失。已入库的物资和零件不受影响。</p><p>G 引尸只影响当前一波，增加敌人数，每只非首领敌人提供的回收进度提高 50%。每波限用一次，不能提高单趟上限。橙圈会自爆，绿圈有毒，直线冲锋要侧移。</p><div class="strip">操作</div><p>'+(touch?'左手摇杆推到底疾跑，右手滑动瞄准。点击屏幕按钮使用已安装的改装。':'WASD 移动，Shift 疾跑，左键开火，右键瞄准，R 换弹，1–3 换枪，Esc 暂停。安装后 Q 喷射、空格跳跃、F 超载。')+' 在基地按 B 管理，走近并面向幸存者按 E 互动。首件外出改装免费，重置加点和更换已购插件免费。</p>')
+ show('records','<div class="row"><h2>生存手册</h2>'+btn('返回','home()')+'</div><div class="strip">外出与撤离</div><p>每趟限时 3 至 5 分钟。临时强化只在本趟生效，按 Tab 或暂停查看。每箱只能开一次。最后 60 秒，回出发地蓝圈按 E 或点「呼叫撤离」，留在圈内 '+evacTime()+' 秒。离圈要重新呼叫。击杀首领不是撤离条件。</p><div class="strip">零件与物资</div><p>右上角显示成功撤离能带回的零件和上限。击杀、开箱积累回收零件，成功撤离另有奖励。阵亡只带回回收零件的 20%，向下取整。主动放弃或超时，本趟收入全部丢失。已入库的物资和零件不受影响。</p><p>G 引尸只影响当前一波，增加敌人数，每只非首领敌人提供的回收进度提高 50%。每波限用一次，不能提高单趟上限。橙圈会自爆，绿圈有毒，直线冲锋要侧移。</p><div class="strip">操作</div><p>'+(touch?'左手摇杆推到底疾跑，右手滑动瞄准。点击屏幕按钮使用已安装的改装。':'WASD 移动，Shift 疾跑，左键开火，右键瞄准，R 换弹，1–9 和 0 换枪，Esc 暂停。安装后 Q 喷射、空格跳跃、F 超载。')+' 在基地按 B 管理，走近并面向幸存者按 E 互动。找秦教官分配训练点，首件外出改装免费，重置加点和更换已购插件免费。</p>')
 }
 function intel(){
- show('intel','<div class="row"><h2>老梁 · 首领档案</h2>'+btn('返回基地','resume()')+'</div>'+bossNames.map((n,i)=>'<div class="strip"><h3>'+stageNames[i]+'　/　'+n+'</h3><p>'+bossTips[i]+'</p></div>').join('')+'<small>首领半血后会改变攻势。护甲会削弱连击加成和重复命中的弹丸。金色菱形标出位置，破绽期间瞄准发光核心。每趟最多一只，击杀额外携带 5 / 10 / 15 物资，撤离后入库。</small>')
+ show('intel','<div class="row"><h2>老梁 · 首领档案</h2>'+btn('返回基地','resume()')+'</div>'+routes.map(i=>'<div class="strip"><h3>'+stageNames[i]+'　/　'+bossNames[i]+'</h3><p>'+bossTips[i]+'</p></div>').join('')+'<small>首领半血后会改变攻势。护甲会削弱连击加成和重复命中的弹丸。金色菱形标出位置，破绽期间瞄准发光核心。每趟最多一只，击杀额外携带 5 / 7 / 10 / 12 / 15 物资，撤离后入库。</small>')
 }
 function statusLine(){
  return '<p>库存物资 <strong>'+save.stock+'</strong>　累计清剿 '+save.total+' 只　撤离等待 '+evacTime()+' 秒</p>'
 }
 function campMenu(){
  show('command','<div class="row"><h2>七号幸存者基地</h2>'+btn('返回基地','resume()')+'</div>'+statusLine()+
- '<div class="campgrid">'+gearPanel()+'<div class="stack">'+btn('外出搜集　/　阿隼','expedition()','go')+btn('武器工坊　/　老罗','shop(save.equip)')+btn('基地建设　/　医务 · 回收 · 通讯','buildOffice()')+btn('首领档案　/　老梁','intel()')+'</div></div>')
+ '<div class="campgrid">'+gearPanel()+'<div class="stack">'+btn('外出搜集　/　阿隼','expedition()','go')+btn('人物训练　/　秦教官　·　'+credits()+' 点','academy()')+btn('武器工坊　/　老罗','shop(save.equip)')+btn('基地建设　/　医务 · 回收 · 通讯','buildOffice()')+btn('首领档案　/　老梁','intel()')+'</div></div>')
 }
 function expedition(){
  show('sortie','<div class="row"><h2>外出搜集</h2>'+btn('返回基地','resume()')+'</div>'+statusLine()+'<div class="stack">'+
- stageNames.map((n,i)=>btn(risk[i]+'　'+n+'　/　'+['街区','炉场','山地'][i]+'　'+(3+i)+' 分钟 · 最多 '+caps[i]+' 零件','start('+i+')',i===0?'go':'')).join('')+'</div><p>阿隼　“直奔绿箱子。炉场有重甲，山上小心毒液。”<br>最后 60 秒回出发地蓝圈，按 E 呼叫撤离，停留 '+evacTime()+' 秒。超时全丢。清剿、开箱赚零件，撤离奖励已计入右上角预估。</p>',true)
+ routes.map((i,d)=>btn('<b>0'+(d+1)+'</b><span>'+stageNames[i]+'<small>'+risk[i]+'　'+durations[i]/60+' 分钟</small></span><strong>上限 '+caps[i]+' 零件</strong>','start('+i+')',d===0?'go':'')).join('')+'</div><p>每趟随机战况，临时强化在结算后清空。尸潮会参考带出和实际开火的武器。最后 60 秒回起点蓝圈，按 E 呼叫撤离并停留 '+evacTime()+' 秒。超时丢失本趟全部收益。</p>',true)
 }
 function interact(){
  if(level!==HUB||mode!=='playing')return;
- if(closest===0)shop(save.equip);else if(closest===1)expedition();else if(closest===2)intel();else if(closest>2)buildOffice(closest-3);else campMenu()
+ if(closest===0)shop(save.equip);else if(closest===1)expedition();else if(closest===2)intel();else if(closest===6)academy();else if(closest>2)buildOffice(closest-3);else campMenu()
 }
 function back(){
  if(level===HUB)campMenu();
  else extract()
 }
-const caps=[360,500,680];
+const caps=[360,500,680,430,585];
 let remaining=0,boarding=0,evac=false,salvage=0;
 const timeLabel=()=>floor(Math.ceil(remaining)/60)+':'+String(Math.ceil(remaining)%60).padStart(2,'0');
 const atEvac=()=>hypot(px,pz-4.5)<=3.8&&jumpY<.5;
 // Keep fractions until settlement. Reserve the last share for successful extraction.
 function bank(value){
  salvage+=value;
- earned=min(caps[level]-60-level*20,floor(salvage+1e-6))
+ earned=min(caps[level]-60-difficulty()*16,floor(salvage+1e-6))
 }
 function bounty(e){
- const rate=kills<=100?1.2:kills<=250?.7:.27;
+ const rate=kills<=100?1.2:kills<=250?.7:.27-.027*difficulty();
  const weight=[1,1,1.5,1.5,0][e.type];
- bank(e.type===4?12:weight*rate*(1+level*.15)*(alarmed?1.5:1))
+ bank(e.type===4?22+2*difficulty():weight*rate*(1+difficulty()*.075)*(alarmed?1.5:1))
 }
 function exitBonus(){
- return level<HUB?min(60+20*level,kills+10*supply.filter(a=>!a.m.visible).length):0
+ return level<HUB?min(60+16*difficulty(),kills+10*supply.filter(a=>!a.m.visible).length):0
 }
 function extract(){
  if(mode!=='playing'||level>=HUB||!evac||!atEvac()||boarding)return;
@@ -196,7 +203,7 @@ function baseUpdate(dt,v){
 }
 function pause(){
  if(mode!=='playing')return;
- show('paused','<h2>行动暂停</h2>'+statusLine()+'<div class="stack">'+btn('继续','resume()','go')+
+ show('paused','<h2>行动暂停</h2>'+(level===HUB?statusLine():runStatus())+'<div class="stack">'+btn('继续','resume()','go')+
  (level===HUB?btn('基地管理','campMenu()')+btn('返回主菜单','home()'):btn('放弃本趟 · 丢弃战利品','end(false,&quot;abandon&quot;)'))+'</div>',true)
 }
 function end(win,reason=''){
@@ -207,7 +214,7 @@ function end(win,reason=''){
  const title=win?'撤离成功':reason==='timeout'?'错过撤离':reason?'放弃行动':'救援队已接回你';
  const note=win?'回收 '+earned+' 零件，撤离奖励 '+bonus+' 零件。':reason?'本趟零件和物资全部遗失。':'带回回收零件的 20%，不含撤离奖励。物资遗失。';
  tone(win?220:130,win?880:24,1,.42,'sawtooth');
- show(win?'won':'lost','<h2>'+title+'</h2><p>'+note+'</p><div class="strip">清剿 '+kills+'　零件 +'+parts+'　物资 +'+prize+'</div>'+btn('返回幸存者基地','start(4)','go'),true)
+ show(win?'won':'lost','<h2>'+title+'</h2><p>'+note+'</p><div class="strip">清剿 '+kills+'　零件 +'+parts+'　物资 +'+prize+'</div>'+pickedLine()+btn('返回幸存者基地','start(HUB)','go'),true)
 }
 function price(k,i){return Math.round(costs[i]*1.63**save.mods[k][i])}
 function stats(k){
@@ -222,10 +229,10 @@ function purchase(k,i){
 }
 function shop(k){
  const w=stats(k),u=save.unlocked[k];
- show('shop','<div class="row"><h2>武器工坊</h2>'+btn('返回基地','resume()')+'</div><div class="tabs">'+weapons.map((v,i)=>btn(v.name.split(' ')[0]+(i===save.equip?' · 已装备':''),'shop('+i+')',i===k?'sel':'')).join('')+'</div>'+
+ show('shop','<div class="row"><h2>武器工坊</h2>'+btn('返回基地','resume()')+'</div><div class="tabs guns">'+weapons.map((v,i)=>btn('<b>'+((i+1)%10)+'</b>'+v.name.split(' ')[0]+(i===save.equip?' ◆':''),'shop('+i+')',i===k?'sel':'')).join('')+'</div>'+
  '<div class="strip"><div class="row"><h3>'+w.name+'</h3>'+(!u?btn('解锁 '+w.price+' 零件','purchase('+k+',-1)','go',save.cash<w.price):btn(k===save.equip?'出击武器':'设为主武器','save.equip='+k+';shop('+k+')','go',save.equip===k))+'</div>'+
  '<p>伤害 <strong>'+w.damage+(w.pellets>1?' × '+w.pellets:'')+'</strong>　射速 <strong>'+(1/w.period).toFixed(1)+'/秒</strong>　弹匣 <strong>'+w.mag+'</strong></p><small>'+w.ability+'　/　'+w.desc+'</small></div><div class="mods">'+
- modNames.map((n,i)=>{let cost=price(k,i),lv=save.mods[k][i],full=lv>=maxMods[i];return btn('<div>'+(i===3?w.ability:n)+'　'+lv+'/'+maxMods[i]+'<small>'+['单发伤害 +22%','基础射速 +16%','基础载弹 +25%',['穿透 +1','弹丸 +2','电弧跳跃 +1'][k]][i]+'</small></div><b>'+(full?'已满':scrap+cost)+'</b>','purchase('+k+','+i+')','',!u||full||save.cash<cost)}).join('')+'</div>'+kitButtons(k)+recipes(k))
+ modNames.map((n,i)=>{let cost=price(k,i),lv=save.mods[k][i],full=lv>=maxMods[i];return btn('<div>'+(i===3?w.ability:n)+'　'+lv+'/'+maxMods[i]+'<small>'+['单发伤害 +22%','基础射速 +16%','基础载弹 +25%',['穿透 +1','弹丸 +2','电弧跳跃 +1','满速射速 +6%','穿透 +1','火焰射程 +2 米','冻结时间 +0.2 秒','爆炸半径 +0.45 米','引爆所需钉数 −1','弹射次数 +1'][k]][i]+'</small></div><b>'+(full?'已满':scrap+cost)+'</b>','purchase('+k+','+i+')','',!u||full||save.cash<cost)}).join('')+'</div>'+kitButtons(k)+recipes(k))
 }
 function say(msg,time=4){comm=msg;commTime=time}
 function start(i,manage=false){
@@ -234,11 +241,11 @@ function start(i,manage=false){
  if(!renderer){
   try{renderer=new T.WebGLRenderer({antialias:false,powerPreference:'high-performance'});renderer.autoClear=false;$('world').appendChild(renderer.domElement)}catch{show('error','<h2>无法启用 WebGL</h2><p>请开启浏览器硬件加速后重试。</p>'+btn('返回','home()'));return}
  }
- resetControls();level=i;resetRig();salvage=boarding=0;evac=false;remaining=i<HUB?180+i*60:0;round=0;earned=kills=0;clock=0;px=0;pz=4.5;health=maxHP();resetMusic();resetFoley();yaw=0;pitch=-.149;
+ resetControls();level=i;resetRig();resetRun();salvage=boarding=0;evac=false;remaining=durations[i]||0;round=0;earned=kills=0;clock=0;px=0;pz=4.5;health=maxHP();resetMusic();resetFoley();yaw=0;pitch=-.149;
  wep=save.equip;ammo=weapons.map((_,j)=>stats(j).mag);cd=loading=runCycle=hurt=lockout=mark=kick=burst=dash=boost=shake=0;
  charged=[];danger=[];mobs=[];particles=[];numbers=[];incoming=[];links=[];pools=[];
  haul=0;alarmed=false;bossPending=false;bossArrived=false;
- if(i>=HUB){if(biome!==3||built!==campState())buildCamp()}else if(!region||biome!==i)buildMap(i);
+ if(i>=HUB){if(biome!==HUB||built!==campState())buildCamp()}else if(!region||biome!==i)buildMap(i);
  for(let a of supply)a.m.visible=true;
 
  navTarget=-1;
@@ -259,12 +266,16 @@ function resume(){
  if(!touch&&!document.pointerLockElement)capture()
 }
 
+// Let the tower build up to full density before the extraction window.
+function towerRamp(){
+ return level===2?clamp((170-clock)/140,0,1)*clamp(1.34-pressure*.38,0,1):0
+}
 function beginWave(){
- goal=threat();save.trips[level]++;
+ goal=threat();if(!round)save.trips[level]++;
  left=goal;delay=.25;alarmed=false;
  $('alarm').hidden=false;
- $('alarm').textContent=(touch?'':'G · ')+'引尸 · 本波回收 +50%';say((round?'尸群增援':'♫ '+score[level].title)+' · '+goal+' 只',4);
- const count=min(72+level*24+round*13+floor(pressure*5),185);
+ $('alarm').textContent=(touch?'':'G · ')+'引尸 · 本波回收 +50%';say(round?'尸群增援 · '+goal+' 只':conditions[run.contract].slice(0,2).join(' · '),5);
+ const count=min([34,53,72,95,103][difficulty()]-floor(towerRamp()*7)+round*10+floor(pressure*4),174);
  for(let i=0;i<count;i++)spawn(true,i)
 }
 function alarm(){
@@ -278,30 +289,35 @@ function waveProgress(dt){
  if(left>0){
   delay-=dt;
   if(delay<=0){
-   const count=alarmed?15:level===2?10:6;
+   const relief=run.bossAt!==undefined&&clock-run.bossAt<16;
+   const count=alarmed?13:max(2,3+difficulty()+min(3,round)-(towerRamp()>.56?1:0)-(relief?2:0));
    for(let j=0;j<count;j++)spawn();
-   delay=alarmed?.67:level===2?.85:1.22
+   delay=alarmed?.7:1.52+.13*towerRamp()+(relief?.36:0)-.156*difficulty()-min(.2,round*.04)
   }
  }
- if(!bossArrived&&(clock>=45||!left&&mobs.length<32))bossPending=true;
+ if(!bossArrived&&(clock>=55||clock>=45&&!left&&mobs.length<32))bossPending=true;
  if(bossPending)spawn(false,0,true);
- if(!left&&mobs.length<32){round++;beginWave()}
+ if(!left&&mobs.length<32&&!(run.bossAt!==undefined&&clock-run.bossAt<12)){round++;beginWave()}
  for(const item of supply){
   if(!item.m.visible||hypot(px-item.x,pz-item.z)>2.65)continue;
-  item.m.visible=false;bank(10+level*2);
-  const n=(level+1)*(item.major?2+floor(4*min(1,kills/(8+4*level))):3)+save.scrap;haul+=n;health=min(maxHP(),health+24+5*save.med);
+  item.m.visible=false;bank(10+difficulty());lootBonus();
+  const n=Math.round((1+difficulty()/2)*(item.major?2+floor(4*min(1,kills/(8+2*difficulty()))):3))+save.scrap;haul+=n;health=min(maxHP(),health+24+5*save.med);
   ammo=weapons.map((_,j)=>stats(j).mag);loading=0;tone(440,930,.38);
   say('物资 +'+n+' · 已补充生命和弹药',2)
  }
 }
 function spawn(first=false,i=0,isBoss=false){
  if((!isBoss&&left<=0)||mobs.length>=MAX-(isBoss?0:1))return;
- const tier=level*2+cyclePower*.91,opening=first&&!round;
- const type=isBoss?4:rnd()<[.13,.16,.27][level]?1:level>=1&&rnd()<[0,.21,.24][level]?2:level>=1&&rnd()<(level===2?.195:.055)?3:0;
+ const d=difficulty(),late=clamp((clock-45)/(durations[level]-105),0,1);
+ const tier=d-towerRamp()*.72+cyclePower*.61+late*(.14*d+.11*min(pressure,4)),opening=first&&!round;
+ // Ease mid-builds into the tower. Fully geared runs keep the same opening.
+ const early=d===4?1-.12*clamp(1-clock/34,0,1)-.17*towerRamp():1;
+ const draw=rnd(),fast=(.105+.026*d+(d===1?.032:d===3?.024*clamp((clock-25)/25,0,1):0))*early,heavy=.038*d*early,acid=[0,.027,.053,.08,.106][d]*early;
+ const type=isBoss?4:draw<fast?1:draw<fast+heavy?2:draw<fast+heavy+acid?3:0;
  let x,z;
  if(opening){
   for(let n=0;n<90;n++){
-   const a=yaw+range(-1.46,1.46),dist=range(10,42);
+   const a=yaw+range(-1.46,1.46),dist=range(15-d,42);
    x=px-sin(a)*dist;z=pz-cos(a)*dist;
    if(freeSpot(x,z,1.05)&&!mobs.some(m=>(x-m.x)**2+(z-m.z)**2<1.1))break;
    if(n===89)return
@@ -311,10 +327,10 @@ function spawn(first=false,i=0,isBoss=false){
   if(!gate)return;
   x=gate.x;z=gate.z
  }
- const s=[1,.9,1.29,1.04,2][type]*range(.94,1.07),hp=Math.ceil([50,37,148,59,1][type]*(1+.136*tier+.085*pressure)*(level===2?1.24+pressure*.105:1));
- const volatile=type===0&&rnd()<.13;
- const e={variant:level,volatile,ground:altitude(x,z),rise:opening?0:1,tint:volatile?color('#ff7622'):type===0?pick(clothes):white,x,z,hp,max:hp,s,type,t:rnd()*TAU,phase:range(-1,1),angle:0,speed:[1.87,4.53,1.32,1.41,1.32][type]*range(.86,1.17)*min(1.8,1+.04*tier)*(level===2?1.13:1),hit:0,swing:0,cd:range(1.4,3.3),wind:0,dead:false};
- if(isBoss)bossStats(e);else left--;
+ const s=[1,.9,1.29,1.04,2][type]*range(.94,1.07),hp=Math.ceil([50,37,148,59,1][type]*(.89+.15*tier+.032*d*d+(.064+.048*d)*pressure)*run.density);
+ const volatile=type===0&&rnd()<.055+.018*d;
+ const e={variant:level,volatile,ground:altitude(x,z),rise:opening?0:1,tint:volatile?color('#ff7622'):type===0?pick(clothes):white,x,z,hp,max:hp,s,type,t:rnd()*TAU,phase:range(-1,1),angle:0,speed:[1.87,4.53,1.32,1.41,1.32][type]*range(.86,1.17)*(.94+.061*tier)*run.pace,hit:0,swing:0,cd:range(1.4,3.3),wind:0,dead:false};
+ if(isBoss){bossStats(e);run.bossAt=clock}else left--;
  mobs.push(e)
 }
 
@@ -341,23 +357,31 @@ function hit(e,damage,head,at){
  spray(at.x,at.y,at.z,e.hp<=0?42:10);
  if(e.hp>0)return;
  e.dead=true;kills++;onKill(e,head);bounty(e);save.total++;
- if(e.type===4){const crates=5*(level+1);haul+=crates;say(bossNames[level]+' 已击杀 · 携带物资 +'+crates,3);tone(260,960,.39,.23,'square')}
+ if(e.type===4){const crates=[5,7,10,12,15][difficulty()];haul+=crates;say(bossNames[level]+' 已击杀 · 携带物资 +'+crates,3);tone(260,960,.39,.23,'square')}
  if(level<HUB&&save.scrap&&kills%25===0)haul+=save.scrap;
  if(kills%5===0)persist();
- if(health>0&&kills%12===0){health=min(maxHP(),health+(level===2?2:7));boost=3.3;tone(320,700,.24,.11)}
+ if(health>0&&kills%12===0){
+  if(ready('frenzy',difficulty()*.64))heal([6,5,4,3,2][difficulty()]);
+  boost=3.3;tone(320,700,.24,.11)
+ }
  pools.push({x:e.x,z:e.z,s:e.s,rot:rnd()*PI});if(pools.length>68)pools.shift();
  splat()
 }
 function shoot(){
  if(loading||cd>0)return;
  if(!overdrive&&ammo[wep]===0){reload();return}
- const w=stats(wep);volley++;shots[wep]++;dashRefund=exploded=explodedPulse=false;if(!overdrive)ammo[wep]--;cd=max(-.014,cd)+w.period*(boost>0?.76:1);
+ const w=stats(wep);
+ if(!shots[wep]&&firepower(wep)>pressure){run.primary=wep;pressure=firepower(wep)}
+ volley++;shots[wep]++;dashRefund=exploded=explodedPulse=false;run.first=ammo[wep]===w.mag&&!overdrive;
+ if(!overdrive)ammo[wep]--;
+ cd=max(-.014,cd)+weaponRate(w)*(boost>0?(run.cards.boost?.65:.76):1)*(run.cards.surge&&overdrive?.8:1);
  kick=1;burst=.045;shake=wep===1?.034:.013;
  gunshot(wep);
  const hits=[],origin=flares[wep].getWorldPosition(V()),scale=Math.tan(cam.fov*PI/360)/Math.tan(eye.fov*PI/360);
  origin.x*=scale;origin.y*=scale;origin.applyMatrix4(cam.matrixWorld);
- for(let i=0;i<w.pellets;i++){
-  let spread=i?(aim&&has(1,2)?.053:.117):(aim?.002:.008),a=rnd()*TAU,rad=rnd()**.6*spread;
+ if(wep===5)flame(w,origin,V(0,0,-1).applyQuaternion(cam.quaternion));
+ else for(let i=0;i<w.pellets;i++){
+  let spread=i?(aim&&has(1,2)?.053:.117):(wep===4?.001:aim?.002:wep===3?.016:.008),a=rnd()*TAU,rad=rnd()**.6*spread;
   let dir=V(cos(a)*rad,sin(a)*rad,-1).normalize().applyQuaternion(cam.quaternion);
   const limit=shotDistance(px,cam.position.y,pz,dir.x,dir.y,dir.z,100),horizontal=1-dir.y*dir.y;
   hits.length=0;
@@ -368,10 +392,9 @@ function shoot(){
    const off=abs(ax*dir.z-az*dir.x)/Math.sqrt(horizontal),y=cam.position.y+dir.y*d-e.ground-(e.hop||0);
    const assist=min(touch?.44:.205,d*(touch?.042:.009));
    if(e.type===4){
-    const core=coreY(e);
-    const radius=e.open>0?.66:breakable(e)?.52:.41;
-    if(off<e.s*(level===2?.58:.49)&&y>(level===2?1:.05)&&y<e.s*1.96)
-     hits.push({e,d,head:off*off+(y-core)**2<radius*radius});
+    const radius=e.open>0?.66:breakable(e)?.52:.41,core=bossCoreHit(e,dir,radius);
+    if(core||(off<e.s*.51&&y>.05&&y<e.s*1.92))
+     hits.push({e,d,head:core});
     continue
    }
    if(off>e.s*.334+assist||y<-.045||y>1.839*e.s+assist)continue;
@@ -380,44 +403,54 @@ function shoot(){
    hits.push({e,head,d})
   }
   hits.sort((a,b)=>a.d-b.d);
-  if(i<5)tracer(origin,dir,hits.length?hits[min(hits.length-1,wep===0?1+w.special:0)].d:min(70,limit));
+  if(i<5)tracer(origin,dir,hits.length?hits[min(hits.length-1,penetration(w)-1)].d:min(70,limit));
   if(!hits.length&&wep===0)precision=0;
-  for(let j=0;j<min(hits.length,wep===0?2+w.special:1);j++){
+  for(let j=0;j<min(hits.length,penetration(w));j++){
    const {e,head,d}=hits[j],at=cam.position.clone().addScaledVector(dir,d);
    at.y=clamp(at.y,e.ground+.25,e.ground+1.65*e.s);
    if(e.dead)continue;
-   const scale=shotBonus(e,head,j),power=scale===Infinity?e.hp:Math.round(w.damage*scale*(head?2.25:1)*(wep===1?clamp(1.35-d*.048,.44,1):1)*.87**j);
+   const scale=shotBonus(e,head,j),power=scale===Infinity?e.hp:Math.round(w.damage*scale*directBonus(e,d,j,head)*runBonus(e,d,head)*(head?2.25:1)*(wep===1?clamp(1.35-d*.048,.44,1):1)*(wep===4&&has(4,3)?1:.87**j));
    hit(e,power,head,at);
    if(wep===2)discharge(e,at,origin,power);
-   weaponProc(e,head,power,at,j===0)
+   weaponProc(e,head,power,at,j===0);
+   if(wep>=3&&(j===0||wep===6))extraImpact(e,head,power,at,j===0,w);
+   runProc(e,at,power,i===0&&j===0)
   }
   if(!hits.length&&i===0){
    if(limit<99){
-    let at=cam.position.clone().addScaledVector(dir,max(.1,limit-.12));spray(at.x,at.y,at.z,5,true)
+    let at=cam.position.clone().addScaledVector(dir,max(.1,limit-.12));if(wep===7)gren(at,w,null);else spray(at.x,at.y,at.z,5,true)
    }
   }
  }
+ run.draw=0;
  if(mark>0)tone(headHit?1490:680,260,.075,.14,'triangle')
 }
 function reload(){
  if(level>=HUB)return;
  if(overdrive||loading||ammo[wep]===stats(wep).mag||mode!=='playing')return;
+ if(!ammo[wep]&&run.cards.reload)blast(cam.position.clone(),5,95);
+ if(wep===7&&has(7,3))blast(cam.position.clone(),linked(14)?8:4,115);
  loading=reloadDelay();reloadSound(wep)
 }
 function swap(k){
  if(level>=HUB)return;
  if(mode!=='playing'||k===wep)return;
  if(!save.unlocked[k]){say('在武器工坊解锁'+weapons[k].name,1.4);return}
- wep=k;loading=0;cd=max(cd,.21);kick=.36;tone(1900,400,.19,.3,'noise')
+ run.draw=clock+3;run.spin=0;wep=k;loading=0;cd=max(cd,.21);kick=.36;tone(1900,400,.19,.3,'noise')
 }
-function cycle(){
+function cycle(step=1){
  if(level>=HUB)return;
- for(let i=1;i<=3;i++){const j=(wep+i)%3;if(save.unlocked[j]){swap(j);return}}
+ for(let i=1;i<weapons.length;i++){const j=(wep+i*step+weapons.length)%weapons.length;if(save.unlocked[j]){swap(j);return}}
  say('回到工坊可解锁更多武器',1.4)
 }
 function wound(n,x,z){
  if(lockout>0||health<=0)return;
- health=max(0,health-max(1,Math.round(n*(level===2?1.38:1+level*.12)*(1-.04*save.perks[2]))));lockout=level===2?.48:.52;
+ const a=run.cards,dmg=max(1,Math.round(n*(.91+.111*difficulty())*(1-.04*save.perks[2])*(a.glass?1.2:1)*(a.berserk&&health<maxHP()/2?.85:1)));
+ const blocked=min(run.barrier,dmg);
+ run.barrier-=blocked;run.shieldDelay=clock+8;
+ health=max(0,health-(dmg-blocked));lockout=level===2?.48:.52;
+ if(health&&blocked&&!run.barrier&&a.armor)ricochet(cam.position.clone(),null,4,78);
+ if(health&&a.nova&&ready('nova',6))nearby(cam.position,5,freeze);
  if(health<=0&&save.talents[2]&&!savedOnce){savedOnce=true;health=Math.ceil(maxHP()*.3);lockout=2;say('绝境 · 保命已触发',2)}
  if(health>0&&save.talents[7]){focus=3;radialHit(px,pz,3.4,38);combo('复仇 · 增伤 40%');backlash()}
  hurt=.42;shake=.047;dash=Math.atan2(x-px,pz-z)+yaw;
@@ -437,7 +470,7 @@ function animateEnemies(dt){
   if(specialMove(e,d,dx,dz,sees,dt))continue;
   const reach=.7+e.s*.53;
   if(d>reach*.82&&!(e.type===3&&sees&&d<9)&&e.wind<=0){
-   let v=dt*e.speed*(e.hit>0?.48:1);
+   let v=dt*e.speed*(e.slow>0?.65:1)*(e.hit>0?.48:1);
    follow(e,dx,dz,d,v);e.t+=v*5.3
   }else e.t+=dt*1.65;
   if(e.wind>0){
@@ -446,7 +479,7 @@ function animateEnemies(dt){
     e.swing=1
    }
   }else if(e.cd<=0){
-   if(e.type===3&&sees&&d<(level===2?22:17)){e.cd=level===2?2.55:3;e.wind=.51;tone(390,134,.35,.15,'square')}
+   if(e.type===3&&sees&&d<(16+1.5*difficulty())){e.cd=3.55-.235*difficulty();e.wind=.51;tone(390,134,.35,.15,'square')}
    else if(jumpY<1.24&&sees&&d<reach){if(lockout<=0)vocal(e,true);wound([9,6,17,7,20][e.type],e.x,e.z);e.swing=1;e.cd=1.21}
   }
   for(let j=0;j<i;j++){
@@ -472,7 +505,7 @@ function update(dt){
  clock+=dt;music();
  if(floor(clock)!==floor(clock-dt)&&floor(clock)%5===0)persist();
  hurt-=dt;mark-=dt;commTime-=dt;boost-=dt;lockout-=dt;cd=max(-.05,cd-dt);kick*=Math.exp(-16*dt);burst-=dt;shake*=Math.exp(-22*dt);
- if(loading>0){loading=max(0,loading-dt);if(!loading){ammo[wep]=stats(wep).mag;tone(1280,360,.118,.22,'square')}}
+ if(loading>0){loading=max(0,loading-dt);if(!loading){if(run.cards.reloadJet)timers[0]=0;ammo[wep]=stats(wep).mag;tone(1280,360,.118,.22,'square')}}
  yaw+=((keys.ArrowLeft?1:0)-(keys.ArrowRight?1:0))*dt*2.25;
  pitch=clamp(pitch+((keys.ArrowUp?1:0)-(keys.ArrowDown?1:0))*dt*1.42,-1.19,1.05);
  const {x,z,v}=moveInput();
@@ -485,8 +518,9 @@ function update(dt){
  }
  foley(dt,v);undeadSound(dt);hazards(dt);
  if(level===HUB){baseUpdate(dt,v);return}
- playerSlide();animateEnemies(dt);if(health<=0){end(false);return}playerSlide();if(sortieTick(dt))return
+ runTick(dt);playerSlide();animateEnemies(dt);if(health<=0){end(false);return}playerSlide();if(sortieTick(dt))return
  waveProgress(dt);if(mode!=='playing')return;
+ if(clock>=run.next&&remaining>8&&!boarding){openDraft();return}
  cam.position.set(px,(altitude(px,pz)+jumpY+1.54)+sin(runCycle*2)*min(1,v)*.031,pz);
  cam.rotation.set(pitch+kick*.009,yaw,shake*range(-.3,.3),'YXZ');cam.updateMatrixWorld();
  cam.fov+=( (aim?49:71)-cam.fov)*min(1,dt*14);cam.updateProjectionMatrix();skybox.position.copy(cam.position);
@@ -572,13 +606,13 @@ function hud(){
  txt(level===HUB?'七号幸存者基地':stageNames[level]+'   '+timeLabel(),32*u,41*u,17);
  txt(level===HUB?'物资 '+save.stock+'   清剿 '+save.total:'携带物资 '+haul+'   追兵 '+mobs.length+(alarmed?' ↑':''),32*u,63*u,14,orange);
   txt(level===HUB?'⬡  '+save.cash:'⬡ '+(earned+exitBonus())+'/'+caps[level],w-79*u,42*u,18,orange,'right');
- if(!port)txt(level===HUB?'幸存者  6':'击杀  '+kills,w-79*u,65*u,14,cream,'right');
+ if(!port)txt(level===HUB?'幸存者  7':'击杀  '+kills,w-79*u,65*u,14,cream,'right');
 
  if(commTime>0)txt(comm,cx,port||w<900*u?100*u:44*u,port?13:15,cream,'center');
  if(level===HUB){
   for(const [i,[x,z,name]] of depots.entries()){
    const a=V(x,2.45,z).project(cam);
-   if(a.z<0||a.z>=1||abs(a.x)>.96||i>2&&closest!==i&&hypot(x-px,z-pz)>6.5)continue;
+   if(a.z<0||a.z>=1||abs(a.x)>.96||i>2&&i!==6&&closest!==i&&hypot(x-px,z-pz)>6.5)continue;
    const tx=clamp((1+a.x)*cx,76*u,w-76*u),ty=clamp((1-a.y)*cy+17*u,115*u,h-135*u);
    rect(tx-69*u,ty-24*u,138*u,35*u,panel);txt((!touch&&closest===i?'E  ':'')+name,tx,ty,16,i===1?'#70ffda':orange,'center')
   }
@@ -635,20 +669,22 @@ function hud(){
  const y=h-82*u;
  rect(17*u,y,port?141*u:214*u,63*u,panel);
  rect(29*u,y+18*u,22*u,8*u,'#ff4229');rect(36*u,y+11*u,8*u,22*u,'#ff4229');
- txt(health,60*u,y+34*u,31,health<31?'#ff4626':cream);
+ txt(health,60*u,y+34*u,port?23:31,health<31?'#ff4626':cream);
  const ww=port?11:18;
  for(let i=0;i<10;i++)rect((29+i*(ww+1))*u,y+44*u,ww*u,8*u,health>i*maxHP()/10?'#ff4628':'#583439');
  const len=(port?141:214)*u;
  rect(17*u,y-23*u,len,21*u,panel);
  txt(winded?'力竭':'体力',24*u,y-8*u,13,winded?orange:'#73ecde');
  rect(59*u,y-16*u,len-52*u,7*u,'#2b4649');rect(59*u,y-16*u,(len-52*u)*stamina/maxStamina(),7*u,winded?orange:'#69e6ca');
- if(boost>0)txt('狂热  +32% 射速',24*u,y-30*u,15,orange);
+ if(run.barrier)txt('盾 '+run.barrier,(port?151:216)*u,y+32*u,port?11:14,'#73ecde','right');
+ if(!port&&w>=850*u)txt('强化 '+run.picked.length+'/7'+(run.next<Infinity?'　'+max(0,Math.ceil(run.next-clock))+' 秒':''),32*u,92*u,13,'#73ecde');
+ if(boost>0)txt(run.cards.boost?'狂热 +54% 射速':'狂热  +32% 射速',24*u,y-30*u,15,orange);
  if(comboTime>0)txt(comboText,w-25*u,y-9*u,14,'#75ebf6','right');
  if(warningTime>0&&!(boss?.cast>0))txt(warning,cx,cy-62*u,16,'#ffcc64','center');
  const start=w-(port?162:215)*u;rect(start,y,w-start-17*u,63*u,panel);
  txt(stats(wep).name,start+13*u,y+22*u,14,orange);
  txt(overdrive?'∞  '+overdrive.toFixed(1)+'s':ammo[wep]+' / '+stats(wep).mag,start+12*u,y+53*u,27,ammo[wep]<4?'#ff7944':cream);
- if(!port)txt('[ '+(wep+1)+' ]',w-30*u,y+48*u,14,'#ccc8bf','right')
+ if(!port)txt('[ '+((wep+1)%10)+' ]',w-30*u,y+48*u,14,'#ccc8bf','right')
 }
 function frame(now){
  requestAnimationFrame(frame);const dt=min(.065,max(.0001,(now-last)/1000));last=now;
@@ -677,14 +713,15 @@ window.addEventListener('blur',()=>{resetControls();pause()});
 document.addEventListener('visibilitychange',()=>{if(document.hidden)pause()});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 window.addEventListener('keydown',e=>{
+ if(mode==='draft'){e.preventDefault();if(!e.repeat&&/^Digit[123]$/.test(e.code))pickDraft(+e.code.at(-1)-1);return}
  if(e.code==='Escape'){
-  if(mode==='playing')pause();else if(mode==='paused')return;else if(['shop','command','sortie','intel','works'].includes(mode))resume();else if(mode!=='home')home();return
+  if(mode==='playing')pause();else if(mode==='draft'||mode==='paused')return;else if(['shop','command','sortie','intel','works','academy'].includes(mode))resume();else if(mode!=='home')home();return
  }
  if(mode!=='playing')return;
  e.preventDefault();keys[e.code]=true;if(e.repeat)return;
  if(e.code==='KeyB'&&level===HUB)campMenu();if(e.code==='KeyE'){if(level===HUB)interact();else extract()}if(e.code==='KeyR')reload();if(e.code==='KeyG')alarm();
  if(e.code==='KeyQ')activate(0);if(e.code==='Space')activate(1);if(e.code==='KeyF')activate(2);
- if(/^Digit[123]$/.test(e.code))swap(+e.code.at(-1)-1)
+ if(/^Digit[0-9]$/.test(e.code))swap((+e.code.at(-1)+9)%10);if(e.code==='Tab')pause()
 });
 window.addEventListener('keyup',e=>keys[e.code]=false);
 window.addEventListener('pointerdown',e=>{
@@ -714,8 +751,8 @@ function release(e){
  if(f.role==='fire')firing=false;fingers.delete(e.pointerId)
 }
 window.addEventListener('pointerup',release);window.addEventListener('pointercancel',release);
-window.addEventListener('wheel',()=>{if(mode==='playing')cycle()});
-$('return').onclick=back;$('pause').onclick=pause;$('alarm').onclick=alarm;$('swap').onclick=cycle;$('reload').onclick=reload;
+window.addEventListener('wheel',()=>{if(mode==='playing')cycle(e.deltaY<0?-1:1)});
+$('return').onclick=back;$('pause').onclick=pause;$('alarm').onclick=alarm;$('swap').onclick=()=>cycle();$('reload').onclick=reload;
 content.addEventListener('click',e=>{if(e.target.closest('button'))click()},true);
 resize();soundIcon();home();requestAnimationFrame(frame);
 for(let i=0;i<3;i++)$('device'+i).onclick=()=>activate(i)

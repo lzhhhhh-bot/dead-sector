@@ -157,7 +157,7 @@ function bodies(){
  shadowCrowd.count=0;for(const parts of allParts)for(const a of parts)a.count=0;
  for(const e of mobs){
   if(e.dead||e.type===4)continue;
-  const [body,eyes,arms,legs]=((e.x-px)**2+(e.z-pz)**2>24*24&&e.type<4?farParts:zombieParts)[e.type],s=e.s,t=e.t,lean=e.hit*2.8,reach=e.swing,step=sin(t),c=e.hit>.06||e.tell>0&&sin(clock*26)>0?flashTint:e.tint;
+  const [body,eyes,arms,legs]=((e.x-px)**2+(e.z-pz)**2>24*24&&e.type<4?farParts:zombieParts)[e.type],s=e.s,t=e.t,lean=e.hit*2.8,reach=e.swing,step=sin(t),c=e.hit>.06||e.tell>0&&sin(clock*26)>0?flashTint:e.frozen>0?color("#6aefff"):e.burn>0?color("#ff8d45"):e.tint;
   obj.position.set(e.x,e.ground+.058,e.z);obj.rotation.set(-PI/2,0,0);obj.scale.set(1.27*s,1.01*s,1);obj.updateMatrix();put(shadowCrowd,obj.matrix);
   obj.position.y=e.ground+(e.hop||0)-max(0,e.rise||0)*s*2.05+s*(.035+abs(step)*.044);obj.rotation.set(-lean,e.angle,.06*step,'YXZ');obj.scale.setScalar(s);obj.updateMatrix();
   put(body,obj.matrix,c);put(eyes,obj.matrix);
@@ -191,7 +191,7 @@ function finishGun(b,base){
  g.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
 }
 function firearm(k){
- const base=group(gun),b=new Sculpt(),l=new Batch(),paint=['#b53c1e','#97562e','#276070','#616537'][k],w=k===1?.139:.116;
+ const base=group(gun),b=new Sculpt(),l=new Batch(),paint=['#b53c1e','#97562e','#276070','#616537','#445849','#a63417','#32809a','#ac6722','#783b69','#247263'][k],w=k===1?.139:.116;
  const tube=(x,y,start,end,r,c)=>b.path(c,[[x,y,start,r],[x,y,end,r]],10)
  // forearm and articulated support hand
  b.path('#272933',[[-.42,-.33,-.31,.095],[-.315,-.242,-.55,.082],[-.159,-.11,-.72,.064]],10)
@@ -251,16 +251,74 @@ function firearm(k){
  }else if(k===1){
   for(let s of [-1,1])b.box(s*.081,.112,-.762,.073,.056,.381,paint)
  }
+ // Distinct receivers and muzzle assemblies, batched into the gun mesh.
+ const light=['#ffba50','#ffac53','#41ebff','#ffc046','#aff885','#ff6923','#6defff','#ff9750','#e377f3','#62ffbc'][k];
+ if(k===3){
+  b.box(-.172,-.065,-.525,.186,.235,.36,paint).box(-.175,.045,-.525,.195,.037,.369,steel);
+  for(let j=0;j<8;j++){
+   const x=-.115-.025*j,y=.104-.003*j*j;
+   tube(x,y,-.62,-.447,.016,gold);tube(x,y,-.65,-.62,.012,maroon);
+   b.box(x,y,-.552,.038,.04,.033,black)
+  }
+  b.box(0,.199,-.604,.038,.041,.297,steel);
+  for(let z of [-.726,-.487])b.box(0,.157,z,.038,.12,.033,steel)
+ }else if(k===4){
+  tube(0,.187,-.981,-.442,.055,black);
+  for(let z of [-.95,-.854,-.65,-.515,-.446])tube(0,.187,z-.02,z,.066,z===-.515?gold:steel);
+  l.box(0,.187,-.44,.069,.066,.008,light);
+  tube(0,.022,-1.47,-1.2,.053,black);
+  b.box(-.106,.012,-.469,.048,.145,.259,'#86422c');
+  b.path(gold,[[-.133,.05,-.465,.017],[-.193,.045,-.435,.015],[-.222,.099,-.424,.027]],9)
+ }else if(k===5||k===6){
+  for(const s of [-1,1]){
+   tube(.167*s,.02,-.748,-.366,.078,steel);
+   for(let i=0;i<6;i++)tube(.167*s,.02,-.728+i*.059,-.684+i*.059,.087,i===2?edge:paint);
+   tube(.167*s,.02,-.392,-.346,.059,black);
+   l.box(.167*s,.02,-.342,.062,.065,.009,light);
+   b.path(k===5?'#612514':'#203557',[[s*.169,-.015,-.335,.028],[s*.227,-.072,-.32,.025],[s*.236,-.19,-.492,.024]],8)
+  }
+  for(let i=0;i<6;i++){
+   tube(0,.022,-1.201+i*.052,-1.178+i*.052,.118,paint);
+   l.box(0,.119,-1.164+i*.052,.091,.018,.026,light)
+  }
+  if(k===5)b.path(gold,[[-.155,.061,-.701,.021],[-.144,.067,-1.174,.02],[-.091,.068,-1.231,.025]],9)
+ }else if(k===7){
+  tube(0,.018,-1.25,-.463,.147,black);
+  for(let i=0;i<6;i++)tube(0,.018,-1.248+i*.115,-1.199+i*.115,.158,i%2?paint:steel);
+  for(let j=0;j<6;j++){
+   const a=j*TAU/6,x=cos(a)*.14,y=sin(a)*.14-.031;
+   tube(x,y,-.684,-.378,.08,paint);tube(x,y,-.39,-.361,.068,gold);tube(x,y,-.362,-.347,.039,black)
+  }
+ }else if(k===8){
+  b.box(-.164,.057,-.488,.102,.28,.158,steel);
+  for(let j=0;j<7;j++){
+   const x=-.194+j*.011;
+   b.box(x,.094,-.408,.007,.198,.014,edge);
+   l.box(x,.172,-.399,.007,.038,.007,light)
+  }
+  for(let s of [-1,1])b.box(s*.087,.061,-.98,.047,.124,.497,paint)
+ }else if(k===9){
+  for(let s of [-1,1]){
+   b.box(s*.148,.042,-.79,.059,.132,.71,paint);
+   l.box(s*.148,.114,-.79,.026,.01,.61,light)
+  }
+  for(let j=0;j<24;j++){
+   const a=TAU*j/24;
+   b.box(sin(a)*.244,.078,-.749+cos(a)*.244,.071,.022,.1,j%2?edge:steel,0,a+.35)
+  }
+  b.box(0,.151,-.626,.171,.056,.196,black);
+  l.box(0,.183,-.626,.109,.009,.085,light)
+ }
  finishGun(b,base);l.make(base,0,0,0,lit);
- const fire=group(base,0,.022,-1.23),flame=new Sculpt();
+ const fire=group(base,0,.022,k===4?-1.49:-1.26),flame=new Sculpt();
  for(let i=0;i<10;i++){
   let a=i*TAU/10,s=range(.1,.235)
-  flame.path(i%2?'#ff8d0e':'#fff7ac',[[0,0,0,.05],[cos(a)*s,sin(a)*s,-.16,.002]],4)
+  flame.path(i%2?light:'#fff7ac',[[0,0,0,.05],[cos(a)*s,sin(a)*s,-.16,.002]],4)
  }
- flame.make(fire,0,0,0,lit);glow(fire,0,0,0,.88,0xff6b0d,.86);
+ flame.make(fire,0,0,0,lit);glow(fire,0,0,0,.75,parseInt(light.slice(1),16),.8);
  guns.push(base);flares.push(fire)
 }
-for(let i=0;i<3;i++)firearm(i)
+for(let i=0;i<10;i++)firearm(i)
 view.add(new T.HemisphereLight(0xffefe4,0x8a88a4,1.59));place(view,new T.DirectionalLight(0xffe0b9,2.1),-3,6,1);
 place(view,new T.DirectionalLight(0xff5228,2.4),-1,2,-4);
 const muzzle=place(view,new T.PointLight(0xff700e,0,2),-.07,.13,-1.09);

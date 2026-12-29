@@ -10,7 +10,12 @@ const score=[
  {title:'高压回声',bpm:184,root:42,bass:[0,7,12,7,0,10,12,15],chords:[0,5,3,-2,0,8,5,7],
  lead:[12,15,19,24,0,19,15,19,22,0,19,17,15,14,12,0,7,12,15,19,24,0,22,19,17,15,14,12,10,0,14,0],
  kick:'1000100010001010',snare:'0000100000001100',hat:'1110111011101111',wave:'square'},
- null,
+ {title:'逆流信标',bpm:164,root:38,bass:[0,12,0,5,7,12,10,7],chords:[0,3,0,5,7,10,5,3],
+ lead:[12,0,19,15,0,12,0,24,22,0,19,15,0,17,19,0,12,0,19,15,0,12,0,7,10,12,0,17,15,14,0,10],
+ kick:'1001001000101000',snare:'0000100100001000',hat:'1010111010111011',wave:'triangle'},
+ {title:'心电急救',bpm:179,root:35,bass:[0,1,0,12,0,7,0,10],chords:[0,0,1,1,3,1,0,-2],
+ lead:[24,24,0,0,12,0,13,0,19,19,0,0,15,0,12,0,24,24,0,0,12,0,13,0,19,0,18,0,15,13,12,0],
+ kick:'1100001011000010',snare:'0000100000001010',hat:'1110101011101010',wave:'square'},
  {title:'灯火未灭',bpm:94,root:40,bass:[0,7,12,7,3,7,10,7],chords:[0,3,5,0,0,3,-2,0],
  lead:[12,0,0,0,7,0,0,0,15,0,0,0,14,0,0,0,12,0,0,0,19,0,0,0,17,0,15,0,7,0,0,0],
  kick:'1000000000000000',snare:'0000000010000000',hat:'0000100000001000',wave:'triangle'}
@@ -23,7 +28,7 @@ function music(){
  const now=ac.currentTime,p=score[level],tick=15/p.bpm;
  if(nextNote<now-.08)nextNote=now;
  while(nextNote<now+.104){
-  const n=step%16,bar=floor(step/16)%32,at=max(0,nextNote-now),tonic=p.root+p.chords[bar%8],base=level===4;
+  const n=step%16,bar=floor(step/16)%32,at=max(0,nextNote-now),tonic=p.root+p.chords[bar%8],base=level===HUB;
   const fill=bar%8===7&&n>=12;
   if(p.kick[n]==='1'||fill)tone(164,32,.19,base?.09:.38,'triangle',at);
   if(p.snare[n]==='1'||fill){tone(5800,270,.136,base?.035:.146,'noise',at);tone(191,85,.08,.085,'triangle',at)}
@@ -51,6 +56,12 @@ function gunshot(k){
  const t=tone;
  t(1280,180,k===1?.77:.37,k===1?.31:.23,'noise',.058,-.32);t(650,80,.25,.168,'noise',.113,.33);
  switch(k){
+ case 4:t(183,31,.29,.91,'sine');t(8600,306,.38,.98,'noise');t(1180,170,.08,.26,'square',.27);break;
+ case 5:t(890,128,.24,.53,'noise');t(89,56,.15,.25,'triangle');break;
+ case 6:t(2450,970,.19,.16,'square');t(185,1190,.16,.26,'triangle');break;
+ case 7:t(188,44,.29,.97,'sine');t(600,87,.23,.89,'noise');break;
+ case 8:t(1260,125,.054,.26,'square');t(4350,190,.062,.56,'noise');break;
+ case 9:t(97,670,.23,.28,'sawtooth');t(6600,1210,.32,.52,'noise');break;
  case 0: // short, dry crack, the bolt cycles after the report
   t(9500,730,.092,.87,'noise');t(167,41,.149,.83,'triangle');t(690,117,.042,.18,'square');
   t(2650,970,.048,.2,'noise',.061,.22);t(960,862,.057,.06,'square',.075,.32);break;
@@ -91,7 +102,7 @@ function foley(dt,v){
  }else if(v<=.08)stepDelay=min(.05,stepDelay);
  if(clock<nextCry)return;
  nextCry=clock+range(3.5,6.8);
- if(level===4){tone(310,277,.65,.032,'sine');tone(900,285,.56,.059,'noise');return}
+ if(level===HUB){tone(310,277,.65,.032,'sine');tone(900,285,.56,.059,'noise');return}
  if(level===1)tone(2300,252,.83,.09,'noise');
  if(level===2)tone(720,701,.39,.057,'triangle');
 

@@ -5,12 +5,12 @@ function survivor(j,x,z){
  const root=group(region,x,0,z),coat=group(root),face=group(coat,0,1.57,.015);
  const lower=new Sculpt(),b=new Sculpt(),h=new Sculpt(),light=new Sculpt();
  const medic=j===3,smith=j===0,scout=j===1,guard=j===2,salvage=j===4,operator=j===5;
- const uniform=['#c25a29','#35647a','#777647','#e1ddd1','#ab752d','#434767'][j];
- const accent=['#ffb644','#55ddd4','#edbb50','#e8462b','#fcbe4c','#84cbff'][j];
- const skin=['#d28b5f','#e5ad83','#b47455','#f2c39b','#ce9164','#e6ad80'][j];
- const hair=['#392b2c','#251e24','#8d8375','#512d25','#584239','#24222d'][j];
+ const uniform=['#c25a29','#35647a','#777647','#e1ddd1','#ab752d','#434767','#1d6254'][j];
+ const accent=['#ffb644','#55ddd4','#edbb50','#e8462b','#fcbe4c','#84cbff','#bcf289'][j];
+ const skin=['#d28b5f','#e5ad83','#b47455','#f2c39b','#ce9164','#e6ad80','#a66443'][j];
+ const hair=['#392b2c','#251e24','#8d8375','#512d25','#584239','#24222d','#332729'][j];
  const leather='#50322a',dark='#241f27',metal='#70727e',silver='#aeb0ac',boot='#382d2c',cloth=medic?'#485359':'#343541';
- const build=[1.08,.9,1.16,.88,1.03,.93][j],height=[1.06,1.02,1.09,1,1.01,1.04][j];
+ const build=[1.08,.9,1.16,.88,1.03,.93,1.17][j],height=[1.06,1.02,1.09,1,1.01,1.04,1.085][j];
  root.scale.set(build,height,1);root.rotation.y=clamp(-x*.045,-.74,.74);
  crew.push({root,face,coat,x,z,height});shadow(region,x,z,1.56,1.08);
  // Boots, knees, cargo webbing.
@@ -122,6 +122,18 @@ function survivor(j,x,z){
   for(let i=-3;i<=3;i++)h.path(hair,[[.028*i,.235,.079,.051],[.044*i,.178,.13,.043],[i*.04-.041,.1+.025*sin(i*6),.155,.011]],5)
   h.orb(0,.155,-.153,.103,.122,.098,hair);
   if(scout)h.path(hair,[[0,.168,-.172,.075],[.083,.039,-.22,.071],[.112,-.183,-.2,.033]],7)
+ }
+ if(j===6){
+  h.form('#972e27',[[.128,.181,.185],[.18,.207,.197,-.016],[.255,.175,.17,-.055],[.287,.124,.11,-.072]],12)
+   .box(.05,.206,.186,.07,.072,.015,gold);
+  for(const s of [-1,1]){
+   h.box(.067*s,.065,.17,.124,.063,.016,dark,s*.09);
+   b.box(.228*s,1.399,.101,.155,.051,.164,'#162f2e');
+   for(let i=0;i<3;i++)b.box(.228*s,1.405,.114-i*.043,.099,.051,.014,gold);
+   b.path('#eee2bc',[[.09*s,1.431,.16,.009],[.067*s,1.29,.21,.011],[0,1.21,.218,.01]])
+  }
+  b.box(0,1.19,.23,.059,.084,.047,silver);
+  h.box(0,.069,.166,.05,.018,.018,metal)
  }
  if(operator||scout){
   for(let s of [-1,1])h.orb(s*.16,.047,0,.046,.078,.072,dark).box(.202*s,.047,0,.013,.065,.061,accent);
