@@ -47,7 +47,7 @@ function resetRun(){
  const last=run?.contract;
  const opts=conditions.map((o,i)=>i).filter(i=>i!==last);
  const contract=level===HUB?last:pick(opts),c=conditions[contract]||conditions[0];
- run={primary:save.equip,contract,density:c[2],pace:c[3],cards:{},picked:[],offer:[],prev:[],next:12,rolls:2,barrier:save.perks[7]*3,spin:0,fuses:[],cd:{},jump:false,travel:0,first:false,drain:0,protect:0};
+ run={primary:save.equip,contract,density:c[2],pace:c[3],cards:{},picked:[],offer:[],links:[],prev:[],next:12,rolls:2,barrier:save.perks[7]*3,spin:0,fuses:[],cd:{},jump:false,travel:0,first:false,drain:0,protect:0};
 }
 function shield(n){if(health>0)run.barrier=min(50,run.barrier+n)}
 function heal(n){if(health>0)health=min(maxHP(),health+n)}
@@ -57,6 +57,8 @@ function ready(id,sec){
 }
 function fee(c){
  const req=c[4];
+ if(wep===5&&(c[0]==='hunt'||c[0]==='acid'||c[0]==='range'&&!has(5,4)&&stats(5).special<2))return false;
+ if(c[0]==='guard'&&(run.cards.ghost||run.cards.crate))return true;
  if(req===undefined)return true;
  if(c[0]==='coldFire')return (run.cards.snow||wep===6||run.cards.nova)&&(run.cards.acid||wep===5||has(2,5)&&wep===2);
  if(c[0]==='polar'&&run.cards.nova)return true;
@@ -65,28 +67,121 @@ function fee(c){
  if(req===5)return supply.some(m=>m.m.visible);
  return save.rig[req]
 }
-function draftPool(){
- const available=cards.filter(c=>!run.cards[c[0]]&&fee(c)&&!(c[0]==='hunt'&&wep===5));
- const fresh=available.filter(c=>!run.prev.includes(c[0]));
- const source=fresh.length>=3?fresh:available;
- const group=source.filter(c=>typeof c[4]==='string');
- const related=['穿透','近战','电弧','精准','精准','燃烧','冰霜','爆破','穿透','电弧'][wep];
- const fav=source.filter(c=>c[3]===related||run.picked.some(x=>x[3]===c[3]));
- const result=[];
- for(let j=0;j<3;j++){
-  const base=source.filter(c=>!result.includes(c));
-  let list=j===0&&group.length&&rnd()<(run.picked.length<2?.21:.57)?group:j===1&&rnd()<.55?fav:base;
-  list=list.filter(c=>!result.includes(c)&&!result.some(x=>x[3]===c[3]));
-  if(!list.length)list=base.filter(c=>!result.some(x=>x[3]===c[3]));
-  result.push(pick(list.length?list:base))
+// Direct evolutions outrank combinations. Each row also describes why the two cards work together.
+const draftPairs=[
+ ['凑齐冰火','acid fuel','snow nova polar'],
+ ['增加冻结','polar','nova snow'],
+ ['叠加冻结','nova','snow'],
+ ['留在火场','fuel','melee storm quake'],
+ ['扩大爆区','wide','reload storm mine dash quake coldFire snow polar nova'],
+ ['连锁麻痹','tesla','quake snow nova'],
+ ['叠加放电','spark surge guard','spark surge guard storm tesla'],
+ ['补盾放电','guard','armor ghost crate'],
+ ['持续补盾','armor','ghost crate'],
+ ['护盾保命','berserk glass','armor ghost crate'],
+ ['近身续航','siphon','melee nova reload dash quake berserk'],
+ ['贴身控场','melee','nova snow quake dash'],
+ ['挨打反击','nova','berserk medic armor'],
+ ['背水近战','berserk','melee'],
+ ['受伤续航','glass','medic siphon'],
+ ['近身换弹','reload','reloadJet melee'],
+ ['技能回转','crate hunt','dash quake surge reloadJet'],
+ ['弹匣循环','reloadJet','boost'],
+ ['连射触发','boost surge hunt','spark snow storm shred'],
+ ['冻住追打','polar snow nova','shred hunt'],
+ ['贯穿爆头','bore','hunt range'],
+ ['远程狙杀','range','hunt glass mark pay'],
+ ['集火追击','shred','pay mark'],
+ ['压血斩杀','mark','hunt pay acid fuel'],
+ ['首领爆发','pay','glass boost surge berserk'],
+],draftRoutes=[
+ ['击杀连锁','mine wide fuel','boost hunt mark siphon bore spark guard'],
+ ['远程压制','range bore hunt','shred snow polar storm spark boost mark'],
+ ['火力覆盖','bore boost','acid fuel coldFire wide mine spark storm guard tesla'],
+ ['控场引爆','coldFire mine fuel','wide snow nova polar storm melee quake'],
+ ['贴身清场','dash quake reload reloadJet','nova berserk siphon armor melee wide ghost medic'],
+ ['持续作战','medic armor ghost crate','siphon melee nova guard glass reload berserk'],
+ ['游走拉距','ghost dash reloadJet','range storm snow acid'],
+ ['持续输出','shred boost surge','glass mark bore pay melee berserk spark acid'],
+ ['集火收割','pay mark glass berserk','bore range shred boost melee acid'],
+ ['群体压制','spark storm tesla guard','snow nova wide bore boost acid'],
+ ['补给续航','crate medic','armor ghost glass melee siphon nova'],
+ ['控场追击','polar tesla coldFire','melee boost shred mark spark nova snow'],
+ ['控场补伤','storm spark guard','melee shred mark'],
+ ['压血爆发','mark pay','glass berserk'],
+ ['近身收割','mark','siphon reload'],
+ ['首领周旋','pay','ghost armor medic'],
+ ['近身爆发','glass','reload melee'],
+ ['超载扫射','surge','wide fuel'],
+ ['续航游击','medic','boost']
+];
+const synergy=new Map(cards.map(([id])=>[id,new Map()]));
+for(const [rank,rows] of [[2,draftPairs],[1,draftRoutes]])for(const [label,left,right] of rows){
+ for(const a of left.split(' '))for(const b of right.split(' ')){
+  if(a===b||synergy.get(a).has(b))continue;
+  const link={label,rank};
+  synergy.get(a).set(b,link);synergy.get(b).set(a,link)
  }
- for(let i=2;i>0;i--){const j=floor(rnd()*(i+1));[result[i],result[j]]=[result[j],result[i]]}
+}
+function draftLink(from,to){
+ const a=from[0],b=to[0];
+ if(b==='coldFire'?['acid','snow','nova','polar','fuel'].includes(a):
+    to[4]===a||b==='polar'&&a==='nova'||b==='guard'&&['ghost','crate'].includes(a)){
+  return {label:'进阶',rank:3}
+ }
+ return synergy.get(a).get(b)
+}
+const openingPicks=['bore hunt shred','melee armor siphon','spark storm surge','boost bore shred','range hunt bore','fuel melee wide','snow polar acid','wide reload bore','shred boost wide','spark boost mark'];
+function draftPool(){
+ const available=cards.filter(c=>!run.cards[c[0]]&&fee(c));
+ // Every route has at least nine compatible picks even without devices. At most
+ // five earlier picks and three cards from a redraw can remove eight of them.
+ const fresh=available.filter(c=>!run.prev.includes(c[0]));
+ const pool=fresh.length>=3?fresh:available;
+ const result=[],last=run.picked[run.picked.length-1];
+ run.links=[];
+ function take(card,link){
+  result.push(card);run.links.push(link);
+  pool.splice(pool.indexOf(card),1)
+ }
+ function follow(sources){
+  const options=[];
+  for(const card of pool){
+   for(const from of sources){
+    const link=draftLink(from,card);
+    if(link)options.push({card,from,...link})
+   }
+  }
+  if(!options.length)return false;
+  const best=Math.max(...options.map(o=>o.rank));
+  const choice=pick(options.filter(o=>o.rank===best));
+  take(choice.card,choice);return true
+ }
+ if(last){
+  follow([last]);
+  // Give a previously chosen branch its own slot where possible.
+  const older=run.picked.slice(0,-1);
+  if(!follow(older))follow([last])
+ }else{
+  const ids=openingPicks[wep].split(' '),fits=pool.filter(c=>ids.includes(c[0]));
+  if(fits.length)take(pick(fits))
+ }
+ while(result.length<3){
+  const other=pool.filter(c=>!result.some(o=>o[3]===c[3]));
+  const free=other.filter(c=>!run.picked.some(from=>draftLink(from,c)));
+  take(pick(free.length?free:other.length?other:pool))
+ }
  return result
 }
 function openDraft(){
  run.offer=draftPool();run.prev=run.offer.map(c=>c[0]);
- const buttons=run.offer.map(([id,title,desc,tag,req],i)=>btn('<div><b>0'+(i+1)+'　'+(typeof req==='string'?'进阶 · ':'')+tag+'</b><h3>'+title+'</h3><span>'+desc+'</span></div>','pickDraft('+i+')',typeof req==='string'?'evolved':'')).join('');
- show('draft','<div class="row"><h2>战地强化　'+(run.picked.length+1)+'/7</h2><strong>'+weapons[wep].name+'</strong></div><p>'+conditions[run.contract].slice(0,2).join('　·　')+'</p><div class="choices">'+buttons+'</div><div class="row"><small>本趟有效 · 选择时战斗暂停</small>'+btn('全部重抽　× '+run.rolls,'rerollDraft()','',!run.rolls)+'</div>'+pickedLine())
+ const buttons=run.offer.map(([id,title,desc,tag,req],i)=>{
+  const link=run.links[i],advanced=typeof req==='string';
+  const hint=link?link.from[1]+' → '+link.label:(advanced?'进阶 · ':'')+tag;
+  const style=link?link.rank===3?'evolved':'paired':advanced?'evolved':'';
+  return btn('<div><b>0'+(i+1)+'　'+hint+'</b><h3>'+title+'</h3><span>'+desc+'</span></div>','pickDraft('+i+')',style)
+ }).join('');
+ show('draft','<div class="row"><h2>战地强化　'+(run.picked.length+1)+'/7</h2><strong>'+weapons[wep].name+'</strong></div><p>'+conditions[run.contract].slice(0,2).join('　·　')+'</p><div class="choices">'+buttons+'</div><div class="row"><small>本趟有效 · 战斗暂停'+(run.picked.length<6?' · 下轮必有联动':'')+'</small>'+btn('全部重抽　× '+run.rolls,'rerollDraft()','',!run.rolls)+'</div>'+pickedLine())
 }
 function pickedLine(){return run.picked.length?'<p>已选　'+run.picked.map(c=>c[1]).join(' / ')+'</p>':''}
 function rerollDraft(){if(mode==='draft'&&run.rolls>0){run.rolls--;openDraft()}}

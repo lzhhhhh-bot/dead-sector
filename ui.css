@@ -114,6 +114,8 @@ button.go:hover:not(:disabled){color:#171519;background:#ffd267}nav .go:after{co
 .choices b{color:var(--gold);font-size:.88em;letter-spacing:.09em}
 .choices h3{font-size:1.52em;margin:.7em 0 .36em}
 .choices span{font-weight:500;line-height:1.6;color:#e1d7c8}
+.choices .paired{border-top-color:#74bbff;background:linear-gradient(140deg,#183856,#161f2a 70%)}
+.choices .paired b{color:#9dd6ff}
 .choices .evolved{border-top-color:#55edce;background:linear-gradient(140deg,#154644,#161f2a 70%)}
 .choices .evolved b{color:#72ffdc}
 .choices button:is(:hover,:focus-visible){outline:2px solid #ffda92;filter:brightness(1.3)}
